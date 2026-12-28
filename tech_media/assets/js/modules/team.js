@@ -129,10 +129,10 @@
     return [
       h("p", null, link("Back to the team", "#/team")),
       pageHead(worker.fullName, worker.role, [
-        badge(worker.active ? "Active" : "Inactive"),
+        badge(worker.active ? "Active" : "Awaiting approval", worker.active ? "good" : "warn"),
         !worker.active && button("Approve as Worker", () => approveWorker(worker), { kind: "primary" }),
-        button("Change role", () => roleForm(worker), { kind: "small" }),
-        button(worker.active ? "Deactivate account" : "Manage status", () => accessForm(worker), { kind: "small" }),
+        worker.active && button("Change role", () => roleForm(worker), { kind: "small" }),
+        worker.active && button("Deactivate account", () => accessForm(worker), { kind: "small" }),
         button("Assign area", () => areaForm(worker), { kind: "small" }),
         button(worker.electricalAuthorised ? "Revoke electrical competency" : "Approve electrical competency", () => electricalCompetency(worker), { kind: "small" })
       ]),
@@ -179,7 +179,7 @@
       filtered([
         { key: "q", label: "Search name or competency" },
         { key: "area", label: "Functional area", type: "select", options: options.areas("All areas") },
-        { key: "active", label: "Status", type: "select", options: [["", "All"], ["yes", "Active"], ["no", "Inactive"]] }
+        { key: "active", label: "Status", type: "select", options: [["", "All"], ["yes", "Active"], ["no", "Awaiting approval"]] }
       ], state, f => panel("Accounts", table([
         ["Name", w => link(w.fullName, "#/team/" + w.id)],
         ["Role", w => w.role],
