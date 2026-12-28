@@ -21,12 +21,14 @@
 
   function accountBar() {
     const user = Hub.auth.user;
-    return h("div", { class: "role" },
-      h("span", { class: "demo-note" }, "Secure BOGGOC workspace"),
-      h("span", { class: "account-name" }, user ? user.fullName : "Signed in"),
-      h("button", { type: "button", class: "btn small", onclick: async () => {
-        try { await Hub.session.signOut(); } catch (error) { console.error(error); Hub.ui.toast(error.message || "Sign out failed", "bad"); }
-      } }, "Sign out"));
+    return h("details", { class: "account-menu" },
+      h("summary", null, icon("team"), h("span", null, user ? user.fullName : "Account"), h("span", { class: "account-role" }, Hub.auth.ROLES[Hub.auth.role].label)),
+      h("div", { class: "account-menu-panel" },
+        h("p", { class: "account-menu-name" }, user ? user.fullName : "Signed in"),
+        h("p", { class: "muted small" }, "Secure BOGGOC workspace"),
+        h("button", { type: "button", class: "btn small danger", onclick: async () => {
+          try { await Hub.session.signOut(); } catch (error) { console.error(error); Hub.ui.toast(error.message || "Sign out failed", "bad"); }
+        } }, "Sign out")));
   }
 
   Hub.navigation = {
@@ -37,11 +39,8 @@
         h("aside", { class: "sidebar" },
           h("div", { class: "brand" }, h("img", { src: "assets/images/logo-placeholder.svg", alt: "Logo placeholder" }),
             h("div", null, h("strong", null, "BOGGOC Hub"), h("span", null, settings.shortName))),
-          h("nav", { class: "nav", "aria-label": "Main" }, items(current))),
-        h("div", null,
-          h("header", { class: "topbar" },
-            accountBar()),
-          content),
+          h("nav", { class: "nav", "aria-label": "Main" }, items(current)), accountBar()),
+        content,
         drawer, bottomBar(current, drawer));
     }
   };
