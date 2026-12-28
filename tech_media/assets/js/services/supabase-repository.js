@@ -51,6 +51,7 @@
     "review_department_report",
     "review_training_registration",
     "update_department_setting",
+    "update_department_settings",
     "update_my_checklist_item",
     "update_my_duty_assignment",
     "update_my_duty_assignment_note",
