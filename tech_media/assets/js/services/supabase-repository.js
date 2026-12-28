@@ -114,6 +114,16 @@
       if (!data) throw new Error("The record was not found or you do not have permission to update it.");
       return data;
     },
+    async updateProfile(id, patch) {
+      const allowed = ["role", "is_active"];
+      if (!patch || Object.keys(patch).some(key => !allowed.includes(key))) {
+        throw new Error("Only role and active status can be changed here.");
+      }
+      const { data, error } = await db().from("profiles").update(patch)
+        .eq("id", id).select("id,full_name,role,is_active").single();
+      if (error) throw error;
+      return data;
+    },
     async remove(name, id) {
       if (!TABLES.includes(name) || name === "profiles_directory") throw new Error("This data source is read-only.");
       const { error } = await db().from(name).delete().eq("id", id);
