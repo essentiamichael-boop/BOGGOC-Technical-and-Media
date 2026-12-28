@@ -138,7 +138,7 @@
     const others = session ? users.filter(worker => worker.active && !scheduledIds.includes(worker.id) && !recordFor(session.id, worker.id) && inArea(worker) && canRecord(worker, session)) : [];
     const addOther = () => form("Add an unscheduled person", [
       { name: "workerId", label: "Worker", type: "select", options: others.map(worker => [worker.id, worker.fullName]), required: true },
-      { name: "status", label: "Status", type: "select", options: RECORDABLE }
+      { name: "status", label: "Status", type: "select", options: ATT_OPTIONS, required: true }
     ], async v => { await save(session.id, v.workerId, { status: v.status }); });
     const closeSession = async () => {
       await Hub.repository.update("attendance_sessions", session.id, { status: "closed" });
