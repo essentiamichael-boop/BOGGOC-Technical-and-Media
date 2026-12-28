@@ -47,7 +47,7 @@
       templateItems.filter(i => i.template_id === t.id).forEach(i => {
         const phase = phases[i.phase] ? i.phase : "before";
         phases[phase].push({ id:i.id, title:i.title, description:i.description || "", functionalAreaId:i.functional_area_id,
-          priority:label(i.priority) || "Normal", required:!!i.is_required, offsetMin:0, sortOrder:i.sort_order || 0 });
+          priority:label(i.priority) || "Normal", required:!!i.is_required, offsetMin:i.offset_minutes || 0, sortOrder:i.sort_order || 0 });
       });
       Object.values(phases).forEach(a => a.sort((x,y)=>(x.sortOrder||0)-(y.sortOrder||0)));
       return { id:t.id, name:t.name, serviceType:"", phases, active:!!t.is_active };
