@@ -30,13 +30,13 @@
       id: p.id, fullName: p.full_name, displayName: String(p.full_name || "").split(" ")[0],
       email: "", phone: "", role: p.role, roleLabel: roleLabel(p.role), active: !!p.is_active,
       functionalAreaIds: userAreas(memberships, p.id), skills: userSkills(competencies, p.id),
-      level: userSkills(competencies, p.id)[0] || "", availability: "", electricalAuthorised: false,
+      level: userSkills(competencies, p.id)[0] || "", availability: "", electricalAuthorised: userSkills(competencies, p.id).some(code => ["electrical_authorised", "electrical_authorized"].includes(String(code).toLowerCase())),
       notes: "", createdAt: ""
     }));
     if (currentProfile && !users.some(u => u.id === currentProfile.id)) {
       users.push({ id: currentProfile.id, fullName: currentProfile.fullName, displayName: String(currentProfile.fullName || "").split(" ")[0],
         role: currentProfile.role, roleLabel: roleLabel(currentProfile.role), active: true, functionalAreaIds: userAreas(memberships, currentProfile.id), skills: userSkills(competencies, currentProfile.id),
-        email: "", phone: "", level: userSkills(competencies, currentProfile.id)[0] || "", availability: "", electricalAuthorised: false, notes: "", createdAt: "" });
+        email: "", phone: "", level: userSkills(competencies, currentProfile.id)[0] || "", availability: "", electricalAuthorised: userSkills(competencies, currentProfile.id).some(code => ["electrical_authorised", "electrical_authorized"].includes(String(code).toLowerCase())), notes: "", createdAt: "" });
     }
     const functionalAreas = areas.map(a => ({ id:a.id, name:a.name, description:a.description || "", active:!!a.is_active }));
     const services = arr(s,"services").map(x => ({ id:x.id, title:x.title, type:x.service_type, date:dateOnly(x.service_date),
