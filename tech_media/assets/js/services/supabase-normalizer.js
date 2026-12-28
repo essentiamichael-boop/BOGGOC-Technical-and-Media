@@ -6,6 +6,9 @@
   const arr = (s, key) => Array.isArray(s[key]) ? s[key] : [];
   const dateOnly = (v) => v ? String(v).slice(0, 10) : "";
   const timeOnly = (v) => v ? String(v).slice(0, 5) : "";
+  const label = (v) => String(v || "").split("_").map(x => x ? x[0].toUpperCase() + x.slice(1) : "").join(" ");
+  const roleLabel = (v) => ({ department_head:"Department Head", team_leader:"Team Leader / Supervisor", worker:"Department Worker", church_leadership:"Read-only Church Leadership" }[v] || label(v));
+  const statusLabel = (v) => ({ not_started:"Not started", in_progress:"In progress", not_applicable:"Not applicable", in_preparation:"In Preparation", daily_operations:"Daily Operations", weekly_report:"Weekly Report", service_readiness:"Service Readiness" }[v] || label(v));
   const userAreas = (rows, id) => rows.filter(x => x.profile_id === id && x.assignment_status === "approved").map(x => x.functional_area_id);
   const userSkills = (rows, id) => rows.filter(x => x.profile_id === id && x.approval_status === "approved").map(x => x.competency_code);
   const settingsDefaults = {
@@ -24,54 +27,54 @@
     const areas = arr(s, "functional_areas");
     const users = profiles.map(p => ({
       id: p.id, fullName: p.full_name, displayName: String(p.full_name || "").split(" ")[0],
-      email: "", phone: "", role: p.role, active: !!p.is_active,
+      email: "", phone: "", role: roleLabel(p.role), active: !!p.is_active,
       functionalAreaIds: userAreas(memberships, p.id), skills: userSkills(competencies, p.id),
       level: userSkills(competencies, p.id)[0] || "", availability: "", electricalAuthorised: false,
       notes: "", createdAt: ""
     }));
     if (currentProfile && !users.some(u => u.id === currentProfile.id)) {
       users.push({ id: currentProfile.id, fullName: currentProfile.fullName, displayName: String(currentProfile.fullName || "").split(" ")[0],
-        role: currentProfile.role, active: true, functionalAreaIds: userAreas(memberships, currentProfile.id), skills: userSkills(competencies, currentProfile.id),
+        role: roleLabel(currentProfile.role), active: true, functionalAreaIds: userAreas(memberships, currentProfile.id), skills: userSkills(competencies, currentProfile.id),
         email: "", phone: "", level: userSkills(competencies, currentProfile.id)[0] || "", availability: "", electricalAuthorised: false, notes: "", createdAt: "" });
     }
     const functionalAreas = areas.map(a => ({ id:a.id, name:a.name, description:a.description || "", active:!!a.is_active }));
     const services = arr(s,"services").map(x => ({ id:x.id, title:x.title, type:x.service_type, date:dateOnly(x.service_date),
-      startTime:timeOnly(x.start_time), endTime:timeOnly(x.end_time), venue:x.venue || "", status:x.status, notes:x.notes || "", workerIds:[], report:{} }));
+      startTime:timeOnly(x.start_time), endTime:timeOnly(x.end_time), venue:x.venue || "", status:statusLabel(x.status), notes:x.notes || "", workerIds:[], report:{} }));
     const templateItems = arr(s,"checklist_template_items");
     const checklistTemplates = arr(s,"checklist_templates").map(t => {
       const phases = { before:[], during:[], after:[] };
       templateItems.filter(i => i.template_id === t.id).forEach(i => {
         const phase = phases[i.phase] ? i.phase : "before";
         phases[phase].push({ id:i.id, title:i.title, description:i.description || "", functionalAreaId:i.functional_area_id,
-          priority:i.priority || "Normal", required:!!i.is_required, offsetMin:0, sortOrder:i.sort_order || 0 });
+          priority:label(i.priority) || "Normal", required:!!i.is_required, offsetMin:0, sortOrder:i.sort_order || 0 });
       });
       Object.values(phases).forEach(a => a.sort((x,y)=>(x.sortOrder||0)-(y.sortOrder||0)));
       return { id:t.id, name:t.name, serviceType:"", phases, active:!!t.is_active };
     });
     const checklistItems = arr(s,"service_checklist_items").map(i => ({ id:i.id, serviceId:i.service_id, templateItemId:i.template_item_id,
       phase:i.phase, title:i.title, description:i.description || "", functionalAreaId:i.functional_area_id, assigneeId:i.assigned_to || "",
-      priority:i.priority || "Normal", required:!!i.is_required, dueAt:i.due_at || "", status:i.status, note:i.progress_note || "",
+      priority:label(i.priority) || "Normal", required:!!i.is_required, dueAt:i.due_at || "", status:statusLabel(i.status), note:i.progress_note || "",
       completedAt:i.completed_at || "", completedBy:i.completed_by || "" }));
     const dutyAssignments = arr(s,"duty_assignments").map(d => ({ id:d.id, serviceId:d.service_id || "", title:d.title, instructions:d.instructions || "",
       assigneeId:d.assigned_to || "", backupAssigneeId:d.backup_worker_id || "", collaboratorIds:[], functionalAreaId:d.functional_area_id,
-      dueAt:d.due_at || "", priority:d.priority || "Normal", status:d.status, needsBackup:false, electrical:false }));
+      dueAt:d.due_at || "", priority:label(d.priority) || "Normal", status:statusLabel(d.status), needsBackup:false, electrical:false }));
     const equipment = arr(s,"equipment").map(e => ({ id:e.id, name:e.name, category:e.category || "Other", brandModel:[e.brand,e.model].filter(Boolean).join(" "),
-      serialNumber:e.serial_number || "", quantity:1, condition:e.condition || "Unknown", operationalStatus:e.availability || "Unknown",
+      serialNumber:e.serial_number || "", quantity:1, condition:label(e.condition) || "Unknown", operationalStatus:label(e.availability) || "Unknown",
       location:e.current_location || "", custodianId:"", acquiredAt:e.purchase_date || "", lastInspectionAt:"", notes:e.notes || "" }));
     const equipmentMovements = arr(s,"equipment_movements").map(m => ({ id:m.id, equipmentId:m.equipment_id, movementType:m.movement_type,
       issuedTo:m.assigned_to || "", issuedBy:m.requested_by || "", issuedAt:m.created_at || "", expectedReturnAt:"", returnedAt:m.completed_at || "",
       conditionOnReturn:"", status:m.status }));
     const faultReports = arr(s,"maintenance_requests").map(f => ({ id:f.id, title:f.fault_title, description:f.fault_description || "",
       equipmentId:f.equipment_id || "", systemName:"", location:"", reportedBy:f.reported_by, reportedAt:f.created_at || "", dueAt:"",
-      priority:f.severity || "Normal", impact:"", assignedTo:f.assigned_to || "", status:f.status, electrical:!!f.requires_electrical_authorisation,
+      priority:label(f.severity) || "Normal", impact:"", assignedTo:f.assigned_to || "", status:statusLabel(f.status), electrical:!!f.requires_electrical_authorisation,
       resolutionNotes:f.repair_notes || "", resolvedAt:f.resolved_at || "", updates:[], updatedAt:f.created_at || "" }));
-    const attendance = arr(s,"attendance_records").map(a => ({ id:a.id, eventId:a.session_id, workerId:a.worker_id, status:a.attendance_status,
+    const attendance = arr(s,"attendance_records").map(a => ({ id:a.id, eventId:a.session_id, workerId:a.worker_id, status:label(a.attendance_status),
       recordedBy:a.marked_by || "", recordedAt:a.checked_in_at || a.created_at || "", note:a.notes || "" }));
     const reports = arr(s,"department_reports").map(r => ({ id:r.id, title:r.title, type:r.report_type, functionalAreaId:r.functional_area_id,
       date:dateOnly(r.report_date), content:r.report_content || "", highlights:r.highlights || "", challenges:r.challenges || "",
-      recommendations:r.recommendations || "", status:r.status, submittedBy:r.submitted_by, reviewedBy:r.reviewed_by, reviewNotes:r.review_notes || "" }));
+      recommendations:r.recommendations || "", status:statusLabel(r.status), submittedBy:r.submitted_by, reviewedBy:r.reviewed_by, reviewNotes:r.review_notes || "" }));
     const reads = arr(s,"announcement_reads");
-    const announcements = arr(s,"announcements").map(a => ({ id:a.id, title:a.title, body:a.message, category:a.announcement_type,
+    const announcements = arr(s,"announcements").map(a => ({ id:a.id, title:a.title, body:a.message, category:label(a.announcement_type),
       authorId:a.created_by, createdAt:dateOnly(a.created_at), expiresAt:dateOnly(a.expires_at), pinned:a.priority === "high",
       readBy:reads.filter(r => r.announcement_id === a.id).map(r => r.worker_id), status:a.status }));
     const registrations = arr(s,"training_registrations");
@@ -79,7 +82,7 @@
       const joined = registrations.filter(r => r.program_id === t.id);
       return { id:t.id, title:t.title, date:dateOnly(t.start_date), facilitator:t.trainer_name || "", topics:t.description || "",
         functionalAreaIds:t.functional_area_id ? [t.functional_area_id] : [], attendeeIds:joined.map(r => r.worker_id),
-        outcomes:{}, followUp:"", notes:t.training_location || "", status:t.status };
+        outcomes:{}, followUp:"", notes:t.training_location || "", status:statusLabel(t.status) };
     });
     const settingRows = arr(s,"department_settings");
     const settings = Object.assign({}, settingsDefaults);
