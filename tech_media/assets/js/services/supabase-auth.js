@@ -19,7 +19,7 @@
   async function loadProfile(userId) {
     const { data, error } = await client()
       .from("profiles")
-      .select("id, full_name, role, is_active")
+      .select("id, full_name, role, is_active, avatar_url")
       .eq("id", userId)
       .maybeSingle();
     if (error) throw error;
@@ -28,6 +28,7 @@
     return Object.freeze({
       id: data.id,
       fullName: data.full_name,
+      avatarUrl: data.avatar_url || "",
       role: data.role,
       active: data.is_active
     });
