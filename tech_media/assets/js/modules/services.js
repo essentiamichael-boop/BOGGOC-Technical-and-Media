@@ -222,7 +222,7 @@
       notice("Handle recordings responsibly, especially private pastoral moments, children and personal information.", "", "alert"),
       panel("Post-service report", facts([["Actions taken", r.actionsTaken || ""], ["Media / recording", r.mediaStatus || ""], ["Storage reference", r.recordingRef || ""], ["Recommendations", r.recommendations || ""], ["Author", r.author || ""]]),
         h("div", { class: "actions" }, Hub.auth.isLeader() && button("Edit report", edit, { kind: "small primary" }),
-          Hub.auth.canSee("reports") && link("Preview full service report", "#/reports/service/" + s.id, "small")))
+          Hub.auth.canSee("reports") && link("Submit a department report", "#/reports", "small")))
     ];
   }
 
