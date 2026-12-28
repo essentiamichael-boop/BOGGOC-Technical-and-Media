@@ -12,7 +12,7 @@
   Hub.supabase = null;
 
   if (!valid) {
-    console.info("BOGCOC Hub: Supabase is not configured yet; demo mode remains active.");
+    console.info("BOGCOC Hub: Supabase is not configured; secure sign-in is unavailable.");
     return;
   }
   if (!window.supabase || typeof window.supabase.createClient !== "function") {
