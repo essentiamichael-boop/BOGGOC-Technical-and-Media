@@ -125,7 +125,7 @@
       const key = settingMap[r.setting_key] || r.setting_key;
       if (Object.prototype.hasOwnProperty.call(settingsDefaults, key)) settings[key] = r.setting_value;
     });
-    return { version:1, settings, users, functionalAreas, services, checklistTemplates, checklistItems, dutyAssignments,
+    return { version:1, settings, users, functionalAreas, profile_functional_areas:memberships, profile_competencies:competencies, services, checklistTemplates, checklistItems, dutyAssignments,
       equipment, equipmentMovements, faultReports, attendance, attendanceSessions, reports, reportNotes:{}, announcements, trainingSessions,
       technicalRequirements:[], activityLog:[] };
   };
