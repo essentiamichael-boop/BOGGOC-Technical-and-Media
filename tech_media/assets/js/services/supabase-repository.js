@@ -47,6 +47,7 @@
     "update_department_setting",
     "update_my_checklist_item",
     "update_my_duty_assignment",
+    "update_my_duty_assignment_note",
     "update_my_maintenance_task"
   ]);
 
