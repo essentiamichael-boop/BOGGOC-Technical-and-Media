@@ -50,6 +50,7 @@
     "update_my_duty_assignment_note",
     "update_service_with_reschedule",
     "create_service_with_checklist",
+    "create_checklist_template_with_items",
     "update_my_maintenance_task"
   ]);
 
