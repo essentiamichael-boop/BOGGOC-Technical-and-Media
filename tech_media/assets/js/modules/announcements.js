@@ -78,7 +78,7 @@
               toast("Marked as read"); Hub.app.refresh();
             }), { kind: "small" + (read ? "" : " primary"), icon: read ? "check" : null, disabled: read }),
             head && a.status !== "archived" && button(a.pinned ? "Unpin" : "Pin", action(async () => {
-              const priority = a.pinned ? "normal" : "important";
+              const priority = a.pinned ? (a.category === "Safety" ? "urgent" : "normal") : "important";
               await Hub.repository.call("edit_announcement", {
                 p_announcement_id: a.id, p_title: a.title, p_message: a.body,
                 p_announcement_type: dbType(a.category), p_priority: priority,
