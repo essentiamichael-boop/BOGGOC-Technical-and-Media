@@ -27,22 +27,30 @@
     }
   }
 
-  function setStatus(item, status, note) {
+  async function setStatus(item, status, note) {
     if (!Hub.auth.canUpdateTask(item) || (status === "Not applicable" && !Hub.auth.manages(item.functionalAreaId))) return toast("Your role cannot change this check", "bad");
-    const patch = { status, completedAt: status === "Completed" ? Hub.store.now() : null, completedBy: status === "Completed" ? me() : null };
-    if (note !== undefined) patch.note = note;
-    const was = item.status;
-    Hub.store.update("checklistItems", item.id, patch);
-    log(status === "Completed" ? "completed" : "updated", item, status === "Completed" ? `Completed “${item.title}”` : `Changed “${item.title}” from ${was} to ${status}`);
-    toast(`${item.title}: ${status}`);
-    Hub.app.refresh();
+    const dbStatus = ({ "Not started":"not_started", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Not applicable":"not_applicable" })[status];
+    const patch = { status: dbStatus, completed_at: status === "Completed" ? new Date().toISOString() : null,
+      completed_by: status === "Completed" ? me() : null };
+    if (note !== undefined) patch.progress_note = note || null;
+    try {
+      const remote = await Hub.repository.update("service_checklist_items", item.id, patch);
+      const local = Object.assign({}, item, { status, completedAt: remote.completed_at, completedBy: remote.completed_by, note: note === undefined ? item.note : note });
+      Hub.store.applyRemote("update", "checklistItems", local);
+      log(status === "Completed" ? "completed" : "updated", local, status === "Completed" ? `Completed “${item.title}”` : `Changed “${item.title}” from ${item.status} to ${status}`);
+      toast(`${item.title}: ${status}`);
+      Hub.app.refresh();
+    } catch (error) {
+      console.error(error);
+      toast(error.message || "Checklist update failed", "bad");
+    }
   }
 
   // Blocked and Not applicable both need a reason
   function askReason(item, status) {
     form(status === "Blocked" ? "Report a blocker" : "Mark not applicable", [
       { name: "note", label: status === "Blocked" ? "What is blocking this check?" : "Why does it not apply?", type: "textarea", required: true, value: item.status === status ? item.note : "" }
-    ], (v) => { setStatus(item, status, v.note); }, "Save");
+    ], async (v) => { await setStatus(item, status, v.note); }, "Save");
   }
 
   function editItem(service, item, phase) {
@@ -59,14 +67,25 @@
       { name: "priority", label: "Priority", type: "select", options: options.list(PRIORITIES), value: i.priority },
       { name: "required", label: "Required check", type: "checkbox", value: i.required },
       { name: "note", label: "Note (optional)", type: "textarea", value: i.note }
-    ], (v) => {
+    ], async (v) => {
       if (!Hub.store.get("services", service.id) || (item && !Hub.store.get("checklistItems", item.id))) return { title: "This service or check no longer exists." };
       if (!Hub.auth.manages(v.functionalAreaId) || !Hub.store.get("functionalAreas", v.functionalAreaId)) return { functionalAreaId: "Choose a functional area you manage." };
       const historic = item && rules.isDone(item) && v.assigneeId === item.assigneeId && v.functionalAreaId === item.functionalAreaId;
       const problem = historic ? "" : staff.problem(v.assigneeId, { areaId: v.functionalAreaId });
       if (problem) return { assigneeId: problem };
-      const saved = item ? Hub.store.update("checklistItems", item.id, v)
-        : Hub.store.insert("checklistItems", "item", Object.assign({ serviceId: service.id, templateItemId: "", status: "Not started", completedAt: null, completedBy: null }, v));
+      const payload = {
+        service_id: service.id, template_item_id: item ? item.templateItemId || null : null,
+        title: v.title, description: v.description || null, phase: v.phase,
+        functional_area_id: v.functionalAreaId || null, assigned_to: v.assigneeId || null,
+        due_at: v.dueAt || null, priority: String(v.priority || "Normal").toLowerCase(),
+        is_required: !!v.required, progress_note: v.note || null
+      };
+      const remote = item
+        ? await Hub.repository.update("service_checklist_items", item.id, payload)
+        : await Hub.repository.insert("service_checklist_items", Object.assign({}, payload, { status: "not_started" }));
+      const saved = item
+        ? Hub.store.applyRemote("update", "checklistItems", Object.assign({}, item, v))
+        : Hub.store.applyRemote("insert", "checklistItems", Object.assign({ serviceId: service.id, templateItemId: remote.template_item_id, status: "Not started", completedAt: null, completedBy: null }, v, { id: remote.id }));
       log("updated", saved, `${item ? "Edited" : "Added"} check “${saved.title}”`);
       toast("Check saved");
     });
@@ -97,9 +116,9 @@
         item.note && h("p", { class: "note" }, item.note)),
       h("div", { class: "side" }, status,
         can && h("div", { class: "actions" },
-          button("Note", () => form("Note on " + item.title, [{ name: "note", label: "Note", type: "textarea", value: item.note }], (v) => { Hub.store.update("checklistItems", item.id, v); log("noted", item, `Added a note to “${item.title}”`); toast("Note saved"); }), { kind: "small" }),
+          button("Note", () => form("Note on " + item.title, [{ name: "note", label: "Note", type: "textarea", value: item.note }], async (v) => { await Hub.repository.update("service_checklist_items", item.id, { progress_note: v.note || null }); Hub.store.applyRemote("update", "checklistItems", Object.assign({}, item, v)); log("noted", item, `Added a note to “${item.title}”`); toast("Note saved"); }), { kind: "small" }),
           supervisor && button("Edit", () => editItem(service, item), { kind: "small" }),
-          supervisor && button("Remove", () => confirm("Remove check", `Remove “${item.title}” from this service?`, "Remove", () => { Hub.store.remove("checklistItems", item.id); log("removed", item, `Removed check “${item.title}”`); }), { kind: "small danger" }))));
+          supervisor && button("Remove", () => confirm("Remove check", `Remove “${item.title}” from this service?`, "Remove", async () => { await Hub.repository.remove("service_checklist_items", item.id); Hub.store.applyRemote("delete", "checklistItems", item); log("removed", item, `Removed check “${item.title}”`); }), { kind: "small danger" }))));
   }
 
   function view(service, phase) {
