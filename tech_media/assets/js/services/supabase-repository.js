@@ -78,6 +78,25 @@
     async read(name) {
       return readTable(name);
     },
+    async insert(name, record) {
+      if (!TABLES.includes(name) || name === "profiles_directory") throw new Error("This data source is read-only.");
+      const { data, error } = await db().from(name).insert(record).select("*").single();
+      if (error) throw error;
+      return data;
+    },
+    async update(name, id, patch) {
+      if (!TABLES.includes(name) || name === "profiles_directory") throw new Error("This data source is read-only.");
+      const { data, error } = await db().from(name).update(patch).eq("id", id).select("*").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("The record was not found or you do not have permission to update it.");
+      return data;
+    },
+    async remove(name, id) {
+      if (!TABLES.includes(name) || name === "profiles_directory") throw new Error("This data source is read-only.");
+      const { error } = await db().from(name).delete().eq("id", id);
+      if (error) throw error;
+      return true;
+    },
     async call(name, args) {
       if (!RPCS.includes(name)) throw new Error("This operation is not enabled.");
       const { data, error } = await db().rpc(name, args || {});
