@@ -1,8 +1,7 @@
 /* Supabase data gateway for BOGGOC Hub.
    Read operations are explicit and bounded to the app's public schema.
    Mutations use reviewed database RPCs; never use a service-role key here.
-   This gateway is intentionally not wired into the demo store until the
-   screen-to-schema mapping and async write paths are migrated and tested. */
+   Only allowlisted tables and reviewed RPCs are exposed to screen modules. */
 (function () {
   const hub = window.Hub = window.Hub || {};
   const TABLES = Object.freeze([
