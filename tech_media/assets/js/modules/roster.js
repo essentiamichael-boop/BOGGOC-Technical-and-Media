@@ -55,8 +55,8 @@
         ? await Hub.repository.update("duty_assignments", duty.id, payload)
         : await Hub.repository.insert("duty_assignments", payload);
       const saved = duty
-        ? Hub.store.update("dutyAssignments", duty.id, Object.assign({}, v))
-        : Hub.store.insert("dutyAssignments", "task", Object.assign({}, v, { id: remote.id }));
+        ? Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, duty, v))
+        : Hub.store.applyRemote("insert", "dutyAssignments", Object.assign({}, v, { id: remote.id }));
       const change = duty && before !== v.assigneeId ? `Reassigned “${saved.title}” from ${names.user(before)} to ${names.user(v.assigneeId)}`
         : duty ? `Updated duty “${saved.title}”` : `Assigned “${saved.title}” to ${names.user(v.assigneeId)}`;
       Hub.store.log(me(), "assigned", "duty", saved.id, change);
@@ -72,7 +72,7 @@
       if (!Hub.auth.canUpdateTask(d) || rules.dutyProblems(d).length) return toast(blockedTitle || "Your role cannot change this duty", "bad");
       const dbStatus = ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[status];
       Hub.repository.update("duty_assignments", d.id, { status: dbStatus, completed_at: status === "Completed" ? new Date().toISOString() : null }).then(() => {
-        Hub.store.update("dutyAssignments", d.id, { status });
+        Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status }));
         Hub.store.log(me(), "updated", "duty", d.id, `Marked “${d.title}” ${status}`);
       toast(`${d.title}: ${status}`);
         Hub.app.refresh();
@@ -86,7 +86,7 @@
       if (invalid && v.status !== d.status && v.status !== "Blocked") return { status: blockedTitle };
       const dbStatus = ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[v.status];
       await Hub.repository.update("duty_assignments", d.id, { status: dbStatus, progress_note: v.note || null });
-      Hub.store.update("dutyAssignments", d.id, v);
+      Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, v));
       Hub.store.log(me(), "updated", "duty", d.id, `Updated “${d.title}” (${v.status})`);
       toast("Duty updated");
     });
