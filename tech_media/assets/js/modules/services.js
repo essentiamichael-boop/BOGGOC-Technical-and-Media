@@ -67,12 +67,14 @@
             for (const item of checklist) {
               const nextDue = v.date + item.dueAt.slice(10);
               await Hub.repository.update("service_checklist_items", item.id, { due_at: nextDue });
+              Hub.store.applyRemote("update", "checklistItems", Object.assign({}, item, { dueAt: nextDue }));
             }
             for (const duty of duties) {
               const day = new Date(duty.dueAt.slice(0, 10) + "T12:00");
               day.setDate(day.getDate() + moved);
               const nextDue = day.toISOString().slice(0, 10) + duty.dueAt.slice(10);
               await Hub.repository.update("duty_assignments", duty.id, { due_at: nextDue });
+              Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, duty, { dueAt: nextDue }));
             }
           }
           const remote = await Hub.repository.update("services", service.id, patch);
@@ -230,7 +232,7 @@
   }
 
   function detail(s, tab, phase) {
-    const tabs = [["overview", "Overview"], ["roster", "Roster"], ["checklist", "Checklist"], ["requirements", "Technical requirements"], ["issues", "Issues"], ["report", "Post-service report"]];
+    const tabs = [["overview", "Overview"], ["roster", "Roster"], ["checklist", "Checklist"]];
     const body = {
       overview: () => overview(s), roster: () => roster(s), checklist: () => Hub.checklists.view(s, phase),
       requirements: () => Hub.requirements.panel(s.id), issues: () => issues(s), report: () => report(s)
