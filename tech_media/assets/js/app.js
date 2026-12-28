@@ -5,6 +5,7 @@
   let lastHash = null;
   let loading = false;
   let ready = false;
+  let bootPromise = null;
 
   function route() {
     const [page = "dashboard", ...params] = location.hash.replace(/^#\\/?/, "").split("/").filter(Boolean);
@@ -68,20 +69,23 @@
   }
 
   async function startAuthenticated() {
-    if (loading && ready) return;
     if (!Hub.session.authenticated) { ready = false; login(); return; }
-    if (!ready) {
+    if (ready) { render(); return; }
+    if (bootPromise) return bootPromise;
+    bootPromise = (async () => {
       try {
         await Hub.store.init();
         ready = true;
+        render();
       } catch (error) {
         console.error(error);
         ready = false;
         root.replaceChildren(empty(error.message || "The secure data connection could not be loaded.", button("Retry", () => startAuthenticated(), { kind: "primary" })));
-        return;
+      } finally {
+        bootPromise = null;
       }
-    }
-    render();
+    })();
+    return bootPromise;
   }
 
   Hub.app = {
