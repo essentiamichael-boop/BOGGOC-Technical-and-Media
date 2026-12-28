@@ -4,7 +4,7 @@ window.Hub = window.Hub || {};
 (function () {
   const ROLES = {
     department_head: { label: "Department Head", pages: ["dashboard", "services", "roster", "attendance", "training", "announcements", "faults", "equipment", "reports", "settings", "team"] },
-    team_leader: { label: "Team Leader / Supervisor", pages: ["dashboard", "services", "roster", "attendance", "training", "announcements", "faults", "equipment", "reports"] },
+    team_leader: { label: "Technical Unit Head / Team Leader", pages: ["dashboard", "services", "roster", "attendance", "training", "announcements", "faults", "equipment", "reports"] },
     worker: { label: "Department Worker", pages: ["dashboard", "services", "roster", "attendance", "training", "announcements", "faults", "equipment", "reports"] },
     church_leadership: { label: "Read-only Church Leadership", pages: ["dashboard"] }
   };
