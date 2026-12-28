@@ -36,7 +36,7 @@
       if (equipmentItem && v.functionalAreaId && equipmentItem.functionalAreaId && v.functionalAreaId !== equipmentItem.functionalAreaId) {
         return { functionalAreaId: "The selected area does not match the equipment's registered area." };
       }
-      if (areaId && !Hub.auth.isHead() && !(Hub.auth.user && Hub.auth.user.functionalAreaIds.includes(areaId))) {
+      if (!equipmentItem && areaId && !Hub.auth.isHead() && !(Hub.auth.user && Hub.auth.user.functionalAreaIds.includes(areaId))) {
         return { functionalAreaId: "Choose an area you are approved to work in." };
       }
       const dueAt = addDays(DAYS_TO_TARGET[v.priority]);
