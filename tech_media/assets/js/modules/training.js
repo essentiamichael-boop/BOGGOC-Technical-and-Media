@@ -6,6 +6,7 @@
   const me = () => Hub.auth.userId;
   const canManage = (program) => Hub.auth.isHead() || (!!program.functionalAreaId && Hub.auth.manages(program.functionalAreaId));
   const dateTimeIso = (value) => value ? new Date(value).toISOString() : null;
+  const action = (fn) => async () => { try { await fn(); } catch (error) { console.error(error); toast(error.message || "Training action failed", "bad"); } };
 
   function syncProgram(program, patch) {
     Hub.store.applyRemote("update", "trainingSessions", Object.assign({}, program, patch));
@@ -67,6 +68,7 @@
       completionStatus: "", certificateReference: "", completionNotes: "" };
     syncProgram(program, { registrations: (program.registrations || []).concat(registration) });
     toast("Registration submitted for approval");
+    Hub.app.refresh();
   }
 
   async function review(program, registration, decision) {
@@ -77,6 +79,7 @@
       ? Object.assign({}, r, { status: decision, reviewedBy: me(), reviewedAt: new Date().toISOString() }) : r);
     syncProgram(program, { registrations, attendeeIds: registrations.filter(r => r.status === "approved").map(r => r.workerId) });
     toast(decision === "approved" ? "Registration approved" : "Registration declined");
+    Hub.app.refresh();
   }
 
   function attendanceForm(program, registration) {
@@ -118,8 +121,8 @@
       const person = manager ? names.user(registration.workerId) : "Your registration";
       const actions = [];
       if (manager && registration.status === "pending") {
-        actions.push(button("Approve", () => review(program, registration, "approved"), { kind: "small primary" }));
-        actions.push(button("Decline", () => review(program, registration, "rejected"), { kind: "small danger" }));
+        actions.push(button("Approve", action(() => review(program, registration, "approved")), { kind: "small primary" }));
+        actions.push(button("Decline", action(() => review(program, registration, "rejected")), { kind: "small danger" }));
       }
       if (manager && registration.status === "approved" && ["Published", "Completed"].includes(program.status)) {
         actions.push(button("Attendance", () => attendanceForm(program, registration), { kind: "small" }));
@@ -143,21 +146,26 @@
     const myRegistration = (program.registrations || []).find(r => r.workerId === me());
     const future = program.startAt && program.startAt > Hub.store.now().slice(0, 16);
     const actions = [];
+    if (manager && program.status === "Draft") {
+      actions.push(button("Publish", action(async () => { await Hub.repository.call("publish_training_program", { p_program_id: program.id }); syncProgram(program, { status: "Published" }); toast("Training programme published"); Hub.app.refresh(); }), { kind: "small primary" }));
+    }
     if (manager && !["Completed", "Cancelled"].includes(program.status)) {
       actions.push(button("Edit", () => editProgram(program), { kind: "small" }));
       actions.push(button("Complete programme", () => confirm("Complete training", `Mark “${program.title}” completed?`, "Complete", async () => {
         await Hub.repository.call("complete_training_program", { p_program_id: program.id });
         syncProgram(program, { status: "Completed" });
         toast("Training programme completed");
+        Hub.app.refresh();
       }), { kind: "small primary", disabled: program.status !== "Published" }));
       actions.push(button("Cancel", () => confirm("Cancel training", `Cancel “${program.title}”?`, "Cancel", async () => {
         await Hub.repository.call("cancel_training_program", { p_program_id: program.id });
         syncProgram(program, { status: "Cancelled" });
         toast("Training programme cancelled");
+        Hub.app.refresh();
       }), { kind: "small danger" }));
     }
     if (!manager && program.status === "Published" && !myRegistration && future) {
-      actions.push(button("Register", () => register(program), { kind: "small primary" }));
+      actions.push(button("Register", action(() => register(program)), { kind: "small primary" }));
     }
     return panel(program.title, [
       facts([
