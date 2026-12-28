@@ -1,4 +1,4 @@
-/* Sidebar (desktop), bottom bar + More menu (phone) and the top bar with the DEMO ROLE switcher. */
+/* Authenticated desktop sidebar, mobile bottom navigation and signed-in account controls. */
 (function () {
   const { h, icon, select } = Hub.ui;
   const PAGES = [
