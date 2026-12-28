@@ -79,11 +79,32 @@
       authorId:a.created_by, createdAt:dateOnly(a.created_at), expiresAt:dateOnly(a.expires_at), pinned:a.priority === "important", publishAt:a.publish_at || "", priority:a.priority,
       readBy:reads.filter(r => r.announcement_id === a.id).map(r => r.worker_id), status:a.status }));
     const registrations = arr(s,"training_registrations");
+    const trainingAttendance = arr(s,"training_attendance");
+    const trainingCompletions = arr(s,"training_completions");
     const trainingSessions = arr(s,"training_programs").map(t => {
-      const joined = registrations.filter(r => r.program_id === t.id);
-      return { id:t.id, title:t.title, date:dateOnly(t.start_date), facilitator:t.trainer_name || "", topics:t.description || "",
-        functionalAreaIds:t.functional_area_id ? [t.functional_area_id] : [], attendeeIds:joined.map(r => r.worker_id),
-        outcomes:{}, followUp:"", notes:t.training_location || "", status:statusLabel(t.status) };
+      const joined = registrations.filter(r => r.program_id === t.id).map(r => {
+        const attendance = trainingAttendance.find(a => a.registration_id === r.id);
+        const completion = trainingCompletions.find(c => c.registration_id === r.id);
+        return {
+          id: r.id, workerId: r.worker_id, status: r.registration_status,
+          registeredAt: r.registered_at || "", reviewedBy: r.reviewed_by || "",
+          reviewedAt: r.reviewed_at || "", notes: r.notes || "",
+          attendanceStatus: attendance ? statusLabel(attendance.attendance_status) : "",
+          attendanceNotes: attendance ? attendance.notes || "" : "",
+          completionStatus: completion ? completion.completion_status : "",
+          certificateReference: completion ? completion.certificate_reference || "" : "",
+          completionNotes: completion ? completion.completion_notes || "" : ""
+        };
+      });
+      return {
+        id:t.id, title:t.title, date:dateOnly(t.start_date), startAt:localDateTime(t.start_date),
+        endAt:localDateTime(t.end_date), facilitator:t.trainer_name || "", topics:t.description || "",
+        trainingType:t.training_type, functionalAreaId:t.functional_area_id || "",
+        functionalAreaIds:t.functional_area_id ? [t.functional_area_id] : [],
+        attendeeIds:joined.filter(r => r.status === "approved").map(r => r.workerId),
+        registrations:joined, capacity:t.capacity, location:t.training_location || "",
+        status:statusLabel(t.status)
+      };
     });
     const settingRows = arr(s,"department_settings");
     const settings = Object.assign({}, settingsDefaults);
