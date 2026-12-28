@@ -7,6 +7,7 @@
   let listener = null;
   let started = false;
   let signupInProgress = false;
+  let suppressAuthEvent = false;
 
   function client() {
     if (!hub.supabaseReady || !hub.supabase) {
@@ -40,7 +41,9 @@
       profile = await loadProfile(session.user.id);
       return profile;
     } catch (error) {
-      await client().auth.signOut();
+      suppressAuthEvent = true;
+      try { await client().auth.signOut(); }
+      finally { suppressAuthEvent = false; }
       current = null;
       profile = null;
       throw error;
@@ -56,7 +59,7 @@
       if (error) throw error;
       const resolved = await resolveSession(data.session);
       const subscription = sb.auth.onAuthStateChange((_event, session) => {
-        if (signupInProgress) return;
+        if (signupInProgress || suppressAuthEvent) return;
         Promise.resolve().then(() => resolveSession(session)).then((p) => {
           if (listener) listener(p);
         }).catch((e) => {
