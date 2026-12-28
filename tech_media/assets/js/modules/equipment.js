@@ -1,96 +1,201 @@
-/* Equipment register and movements. */
+/* Equipment inventory and approval-based movements backed by Supabase. */
 (function () {
-  const { h, badge, button, link, fmt, names, options, panel, pageHead, list, table, filtered, matches, facts, form, toast, empty, notice, staff } = Hub.ui;
+  const { h, badge, button, link, fmt, names, options, panel, pageHead, list, table, filtered, matches, facts, form, confirm, toast, empty, notice, staff } = Hub.ui;
   const CONDITIONS = ["Excellent", "Good", "Fair", "Poor", "Damaged", "Unknown"];
-  const OPERATIONAL = ["Working", "Needs Attention", "Faulty", "Under Repair", "Retired", "Unknown"];
+  const OPERATIONAL = ["Available", "In Use", "Under Maintenance", "Missing", "Retired"];
   const state = { q: "", category: "", status: "", condition: "" };
   const me = () => Hub.auth.userId;
-  const history = (id, text) => Hub.store.log(me(), "saved", "equipment", id, text);
-  const out = (id) => Hub.store.where("equipmentMovements", (m) => m.equipmentId === id && !m.returnedAt).reduce((n, m) => n + Number(m.quantity), 0);
+  const dbValue = value => String(value || "").toLowerCase().replace(/ /g, "_");
+  const movements = id => Hub.store.where("equipmentMovements", m => m.equipmentId === id);
+  const returnedFor = movementId => movementsForReturn(movementId).reduce((n, m) => n + Number(m.quantity || 1), 0);
+  const movementsForReturn = movementId => Hub.store.where("equipmentMovements", m => m.relatedMovementId === movementId && m.movementType === "Return" && ["Pending", "Approved", "Completed"].includes(m.status));
+  const out = id => {
+    const issued = movements(id).filter(m => m.movementType === "Issue" && m.status === "Completed").reduce((n, m) => n + Number(m.quantity || 1), 0);
+    const returned = movements(id).filter(m => m.movementType === "Return" && m.status === "Completed").reduce((n, m) => n + Number(m.quantity || 1), 0);
+    return Math.max(0, issued - returned);
+  };
+  const reserved = id => {
+    const issued = movements(id).filter(m => m.movementType === "Issue" && ["Pending", "Approved", "Completed"].includes(m.status)).reduce((n, m) => n + Number(m.quantity || 1), 0);
+    const returned = movements(id).filter(m => m.movementType === "Return" && ["Pending", "Approved", "Completed"].includes(m.status)).reduce((n, m) => n + Number(m.quantity || 1), 0);
+    return Math.max(0, issued - returned);
+  };
+  const manager = e => Hub.auth.isHead() || (!!e.functionalAreaId && Hub.auth.manages(e.functionalAreaId));
+
+  function movementFromDb(row) {
+    return {
+      id: row.id, equipmentId: row.equipment_id, movementType: String(row.movement_type || "").replace(/^./, x => x.toUpperCase()),
+      quantity: row.quantity || 1, assignedTo: row.assigned_to || "", issuedTo: row.assigned_to || "",
+      issuedBy: row.requested_by || "", issuedAt: row.created_at || "", expectedReturnAt: row.expected_return_at ? new Date(new Date(row.expected_return_at).getTime() - new Date(row.expected_return_at).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "",
+      returnedAt: row.movement_type === "return" && row.status === "completed" ? row.completed_at || "" : "",
+      conditionOnReturn: row.condition_on_return || "", status: String(row.status || "").replace(/^./, x => x.toUpperCase()),
+      relatedMovementId: row.related_movement_id || "", sourceAreaId: row.source_area_id || "", destinationAreaId: row.destination_area_id || ""
+    };
+  }
 
   Hub.forms.equipment = function (item) {
     if (!Hub.auth.isHead()) return toast("Only the Department Head can add or edit equipment", "bad");
-    const e = item || { quantity: "", condition: "Unknown", operationalStatus: "Unknown", category: Hub.store.settings.categories[0] };
+    const e = item || { quantity: 1, condition: "Unknown", operationalStatus: "Available", category: "Other" };
     form(item ? "Edit equipment" : "Add equipment", [
       { name: "name", label: "Equipment name", value: e.name, required: true, wide: true },
-      { name: "category", label: "Category", type: "select", options: options.list(Hub.store.settings.categories), value: e.category },
-      { name: "newCategory", label: "Or add a new category" },
-      { name: "brandModel", label: "Brand / model (optional)", value: e.brandModel },
-      { name: "serialNumber", label: "Serial / asset number (optional)", value: e.serialNumber },
-      { name: "quantity", label: "Quantity", type: "number", min: 0, value: e.quantity, required: true },
+      { name: "category", label: "Category", value: e.category, required: true },
+      { name: "assetCode", label: "Asset code", value: e.assetCode },
+      { name: "brand", label: "Brand", value: e.brand },
+      { name: "model", label: "Model", value: e.model },
+      { name: "serialNumber", label: "Serial number", value: e.serialNumber },
+      { name: "quantity", label: "Quantity", type: "number", min: 1, value: e.quantity || 1, required: true },
+      { name: "functionalAreaId", label: "Assigned functional area", type: "select", options: options.areas("Department-wide / unassigned"), value: e.functionalAreaId || "" },
       { name: "location", label: "Storage location", value: e.location },
       { name: "condition", label: "Condition", type: "select", options: options.list(CONDITIONS), value: e.condition },
-      { name: "operationalStatus", label: "Operational status", type: "select", options: options.list(OPERATIONAL), value: e.operationalStatus },
+      { name: "operationalStatus", label: "Availability", type: "select", options: options.list(OPERATIONAL), value: e.operationalStatus },
       { name: "custodianId", label: "Custodian", type: "select", options: options.users("Unassigned"), value: e.custodianId || "" },
       { name: "acquiredAt", label: "Date acquired (optional)", type: "date", value: e.acquiredAt },
       { name: "lastInspectionAt", label: "Last inspection date", type: "date", value: e.lastInspectionAt },
       { name: "notes", label: "Notes", type: "textarea", value: e.notes }
-    ], (v) => {
+    ], async v => {
       v.quantity = Number(v.quantity);
       if (item && !Hub.store.get("equipment", item.id)) return { name: "This equipment record no longer exists." };
-      if (v.custodianId && v.custodianId !== (item || {}).custodianId && !staff.active(v.custodianId)) return { custodianId: "Choose an active worker." };
-      if (item && v.quantity < out(item.id)) return { quantity: `${out(item.id)} are currently issued out. Record their return first.` };
-      if (v.newCategory) {
-        v.category = v.newCategory;
-        if (!Hub.store.settings.categories.includes(v.category)) Hub.store.saveSettings({ categories: Hub.store.settings.categories.concat(v.category) });
-      }
-      delete v.newCategory;
-      const saved = item ? Hub.store.update("equipment", item.id, v) : Hub.store.insert("equipment", "eq", v);
-      history(saved.id, `${item ? "Updated" : "Added"} equipment “${saved.name}” (${saved.operationalStatus}, ${saved.condition})`);
+      if (v.custodianId && !staff.active(v.custodianId)) return { custodianId: "Choose an active worker." };
+      if (item && v.quantity < reserved(item.id)) return { quantity: `${reserved(item.id)} units are currently reserved or issued. Record their return first.` };
+      const payload = {
+        name: v.name, category: v.category, asset_code: v.assetCode || null,
+        brand: v.brand || null, model: v.model || null, serial_number: v.serialNumber || null,
+        quantity: v.quantity, functional_area_id: v.functionalAreaId || null,
+        current_location: v.location || null, condition: dbValue(v.condition),
+        availability: dbValue(v.operationalStatus), custodian_id: v.custodianId || null,
+        purchase_date: v.acquiredAt || null, last_inspection_date: v.lastInspectionAt || null,
+        notes: v.notes || null
+      };
+      let remote;
+      if (item) remote = await Hub.repository.update("equipment", item.id, payload);
+      else remote = await Hub.repository.insert("equipment", Object.assign({}, payload, { created_by: me() }));
+      const local = Object.assign({}, e, v, { id: remote.id, brandModel: [v.brand, v.model].filter(Boolean).join(" ") });
+      Hub.store.applyRemote(item ? "update" : "insert", "equipment", local);
       toast("Equipment saved");
     }, "Save equipment");
   };
 
   function issue(e) {
-    const available = e.quantity - out(e.id);
+    const available = Math.max(0, e.quantity - reserved(e.id));
+    if (!manager(e) || !e.functionalAreaId) return toast("Assign this equipment to a functional area before issuing it.", "bad");
     form("Issue " + e.name, [
-      { name: "quantity", label: `Quantity (${available} available)`, type: "number", min: 1, value: 1, required: true },
-      { name: "issuedTo", label: "Issued to", required: true },
-      { name: "issuedBy", label: "Issued by", value: (Hub.auth.user || {}).fullName, required: true },
-      { name: "issuedAt", label: "Date and time out", type: "datetime-local", value: Hub.store.now().slice(0, 16), required: true },
-      { name: "expectedReturnAt", label: "Expected return", type: "datetime-local", required: true }
-    ], (v) => {
+      { name: "quantity", label: `Quantity (${available} available)`, type: "number", min: 1, max: available, value: 1, required: true },
+      { name: "assignedTo", label: "Issue to", type: "select", options: staff.choices({ areaId: e.functionalAreaId }, "", "Choose worker"), required: true },
+      { name: "expectedReturnAt", label: "Expected return", type: "datetime-local", required: true },
+      { name: "notes", label: "Issue note", type: "textarea" }
+    ], async v => {
       v.quantity = Number(v.quantity);
-      if (!Hub.auth.isLeader() || !Hub.store.get("equipment", e.id)) return { issuedTo: "This item cannot be issued by this role, or no longer exists." };
       if (v.quantity > available) return { quantity: `Only ${available} available.` };
-      if (v.expectedReturnAt <= v.issuedAt) return { expectedReturnAt: "Return must be after the time out." };
-      Hub.store.insert("equipmentMovements", "move", Object.assign({ equipmentId: e.id, returnedAt: "", conditionOnReturn: "" }, v));
-      history(e.id, `Issued ${v.quantity} × “${e.name}” to ${v.issuedTo}`);
-      toast("Movement recorded");
-    }, "Record issue");
+      const problem = staff.problem(v.assignedTo, { areaId: e.functionalAreaId });
+      if (problem) return { assignedTo: problem };
+      if (v.expectedReturnAt <= Hub.store.now().slice(0, 16)) return { expectedReturnAt: "Choose a future return time." };
+      const remote = await Hub.repository.insert("equipment_movements", {
+        equipment_id: e.id, movement_type: "issue", quantity: v.quantity,
+        source_area_id: e.functionalAreaId, destination_area_id: null,
+        assigned_to: v.assignedTo, requested_by: me(), status: "pending",
+        expected_return_at: new Date(v.expectedReturnAt).toISOString(), notes: v.notes || null
+      });
+      Hub.store.applyRemote("insert", "equipmentMovements", movementFromDb(remote));
+      toast("Issue request submitted for approval");
+    }, "Request issue");
   }
 
-  function giveBack(e, m) {
+  async function approve(movement) {
+    await Hub.repository.call("approve_equipment_movement", { p_movement_id: movement.id });
+    Hub.store.applyRemote("update", "equipmentMovements", Object.assign({}, movement, { status: "Approved" }));
+    toast("Movement approved");
+    Hub.app.refresh();
+  }
+
+  async function confirmReceipt(movement) {
+    await Hub.repository.call("complete_equipment_movement", { p_movement_id: movement.id });
+    Hub.store.applyRemote("update", "equipmentMovements", Object.assign({}, movement, { status: "Completed" }));
+    const item = Hub.store.get("equipment", movement.equipmentId);
+    if (item) Hub.store.applyRemote("update", "equipment", Object.assign({}, item, {
+      operationalStatus: reserved(item.id) >= item.quantity ? "In Use" : "Available",
+      custodianId: movement.assignedTo
+    }));
+    toast("Receipt confirmed");
+    Hub.app.refresh();
+  }
+
+  function giveBack(e, movement) {
+    const outstanding = Math.max(0, Number(movement.quantity || 1) - returnedFor(movement.id));
     form("Return " + e.name, [
-      { name: "returnedAt", label: "Actual return", type: "datetime-local", value: Hub.store.now().slice(0, 16), required: true },
-      { name: "conditionOnReturn", label: "Condition on return", type: "select", options: options.list(CONDITIONS), value: e.condition }
-    ], (v) => {
-      if (v.returnedAt < m.issuedAt) return { returnedAt: "Return cannot be before the time out." };
-      Hub.store.update("equipmentMovements", m.id, v);
-      history(e.id, `“${e.name}” returned by ${m.issuedTo}, condition ${v.conditionOnReturn}`);
+      { name: "quantity", label: `Quantity to return (${outstanding} outstanding)`, type: "number", min: 1, max: outstanding, value: outstanding, required: true },
+      { name: "conditionOnReturn", label: "Condition on return", type: "select", options: options.list(CONDITIONS), value: e.condition },
+      { name: "notes", label: "Return note", type: "textarea" }
+    ], async v => {
+      v.quantity = Number(v.quantity);
+      if (v.quantity < 1 || v.quantity > outstanding) return { quantity: "Choose a quantity within the outstanding amount." };
+      const remote = await Hub.repository.insert("equipment_movements", {
+        equipment_id: e.id, movement_type: "return", quantity: v.quantity,
+        source_area_id: null, destination_area_id: e.functionalAreaId,
+        assigned_to: movement.assignedTo, requested_by: me(), status: "pending",
+        related_movement_id: movement.id, condition_on_return: dbValue(v.conditionOnReturn),
+        notes: v.notes || null
+      });
+      const pending = movementFromDb(remote);
+      await Hub.repository.call("approve_equipment_movement", { p_movement_id: remote.id });
+      await Hub.repository.call("complete_equipment_movement", { p_movement_id: remote.id });
+      pending.status = "Completed";
+      pending.returnedAt = new Date().toISOString();
+      Hub.store.applyRemote("insert", "equipmentMovements", pending);
+      const item = Hub.store.get("equipment", e.id);
+      if (item) Hub.store.applyRemote("update", "equipment", Object.assign({}, item, {
+        operationalStatus: reserved(item.id) > 0 ? "In Use" : "Available",
+        custodianId: reserved(item.id) > 0 ? item.custodianId : "",
+        condition: v.conditionOnReturn
+      }));
       toast("Return recorded");
-    }, "Record return");
+    }, "Confirm return");
   }
 
   function detail(e) {
-    const leader = Hub.auth.isLeader();
-    const moves = Hub.store.where("equipmentMovements", (m) => m.equipmentId === e.id);
-    const faults = Hub.store.where("faultReports", (f) => f.equipmentId === e.id);
-    const log = Hub.store.where("activityLog", (a) => a.entityType === "equipment" && a.entityId === e.id);
+    const leader = manager(e);
+    const moves = movements(e.id);
+    const faults = Hub.store.where("faultReports", f => f.equipmentId === e.id);
+    const moveRows = moves.filter(m => m.movementType === "Issue" || m.movementType === "Transfer");
     return [
       h("p", null, link("Back to the register", "#/equipment")),
       pageHead(e.name, e.category, [badge(e.operationalStatus),
-        button("Report a Fault", () => Hub.forms.fault(null, { equipmentId: e.id }), { icon: "faults" }),
+        button("Report a fault", () => Hub.forms.fault(null, { equipmentId: e.id, functionalAreaId: e.functionalAreaId }), { icon: "faults" }),
         Hub.auth.isHead() && button("Edit equipment", () => Hub.forms.equipment(e), { kind: "primary" })]),
       h("div", { class: "grid2" },
-        panel("Details", facts([["Brand / model", e.brandModel], ["Serial / asset number", e.serialNumber], ["Quantity", e.quantity], ["Issued out", out(e.id)], ["Condition", e.condition], ["Storage location", e.location],
-          ["Custodian", names.user(e.custodianId)], ["Date acquired", e.acquiredAt ? fmt.date(e.acquiredAt) : ""], ["Last inspection", e.lastInspectionAt ? fmt.date(e.lastInspectionAt) : ""], ["Notes", e.notes]])),
-        panel("Fault history", list(faults.map((f) => [h("div", { class: "main" }, link(f.title, "#/faults/" + f.id), h("div", { class: "meta" }, fmt.dateTime(f.reportedAt))), badge(f.status)]), "No faults recorded."))),
+        panel("Details", facts([
+          ["Asset code", e.assetCode], ["Brand / model", e.brandModel], ["Serial number", e.serialNumber],
+          ["Quantity", e.quantity], ["Issued out", out(e.id)], ["Reserved", reserved(e.id)],
+          ["Functional area", names.area(e.functionalAreaId)], ["Condition", e.condition],
+          ["Storage location", e.location], ["Custodian", names.user(e.custodianId)],
+          ["Date acquired", e.acquiredAt ? fmt.date(e.acquiredAt) : ""],
+          ["Last inspection", e.lastInspectionAt ? fmt.date(e.lastInspectionAt) : ""], ["Notes", e.notes]
+        ])),
+        panel("Fault history", list(faults.map(fault => [
+          h("div", { class: "main" }, link(fault.title, "#/faults/" + fault.id), h("div", { class: "meta" }, fmt.dateTime(fault.reportedAt))),
+          badge(fault.status)
+        ]), "No faults recorded."))),
       panel("Movements", table([
-        ["Quantity", (m) => m.quantity], ["Issued to", (m) => m.issuedTo], ["Issued by", (m) => m.issuedBy], ["Out", (m) => fmt.dateTime(m.issuedAt)], ["Expected", (m) => fmt.dateTime(m.expectedReturnAt)],
-        ["Returned", (m) => (m.returnedAt ? `${fmt.dateTime(m.returnedAt)}, ${m.conditionOnReturn}` : h("div", { class: "actions" }, badge(m.expectedReturnAt < Hub.store.now() ? "Overdue" : "Out"), leader && button("Record return", () => giveBack(e, m), { kind: "small" })))]
-      ], moves, "No movements recorded."), leader && button("Issue item", () => issue(e), { kind: "small primary", disabled: e.quantity - out(e.id) < 1 || e.operationalStatus === "Retired", title: e.quantity - out(e.id) < 1 ? "None available to issue" : e.operationalStatus === "Retired" ? "Retired items cannot be issued" : null })),
-      panel("Record history", list(log.map((a) => [h("div", { class: "main" }, `${names.user(a.actorId)}: ${a.summary}`), h("span", { class: "small muted" }, fmt.dateTime(a.timestamp))]), "No changes since the sample data was loaded."))
+        ["Quantity", m => m.quantity],
+        ["Movement", m => m.movementType],
+        ["Issued to", m => names.user(m.assignedTo)],
+        ["Requested by", m => names.user(m.issuedBy)],
+        ["Expected return", m => m.expectedReturnAt ? fmt.dateTime(m.expectedReturnAt) : "—"],
+        ["Returned", m => {
+          const returned = moves.filter(r => r.movementType === "Return" && r.relatedMovementId === m.id && r.status === "Completed");
+          const qty = returned.reduce((n, r) => n + Number(r.quantity || 1), 0);
+          return m.movementType === "Issue" && qty ? `${qty} returned` : "—";
+        }],
+        ["Status / action", m => h("div", { class: "actions" },
+          badge(m.status),
+          m.status === "Pending" && leader && button("Approve", () => approve(m).catch(error => toast(error.message || "Approval failed", "bad")), { kind: "small primary" }),
+          m.status === "Approved" && m.assignedTo === me() && button("Confirm receipt", () => confirmReceipt(m).catch(error => toast(error.message || "Receipt failed", "bad")), { kind: "small primary" }),
+          m.status === "Completed" && m.movementType === "Issue" && leader &&
+            returnedFor(m.id) < m.quantity && button("Record return", () => giveBack(e, m), { kind: "small" })
+        )]
+      ], moveRows, "No movements recorded."),
+      leader && button("Request issue", () => issue(e), {
+        kind: "small primary", disabled: !e.functionalAreaId || e.quantity - reserved(e.id) < 1 || ["Retired", "Missing", "Under Maintenance"].includes(e.operationalStatus),
+        title: !e.functionalAreaId ? "Assign a functional area first" : e.quantity - reserved(e.id) < 1 ? "No units available" : null
+      })),
     ];
   }
 
@@ -99,18 +204,24 @@
       const e = Hub.store.get("equipment", id);
       return e ? detail(e) : empty("That item was not found.", link("Back to the register", "#/equipment", "primary"));
     }
+    const categories = Array.from(new Set(Hub.store.all("equipment").map(e => e.category).filter(Boolean))).sort();
     return [
-      pageHead("Equipment", "Register, condition, location and custody.", [Hub.auth.isHead() && button("Add Equipment", () => Hub.forms.equipment(), { kind: "primary", icon: "plus" })]),
-      notice("These are sample records. No physical inventory has been taken.", "", "equipment"),
+      pageHead("Equipment", "Register, condition, location and custody.",
+        [Hub.auth.isHead() && button("Add equipment", () => Hub.forms.equipment(), { kind: "primary", icon: "plus" })]),
       filtered([
         { key: "q", label: "Search name, serial or location" },
-        { key: "category", label: "Category", type: "select", options: options.list(Hub.store.settings.categories, "All categories") },
-        { key: "status", label: "Operational status", type: "select", options: options.list(OPERATIONAL, "All statuses") },
+        { key: "category", label: "Category", type: "select", options: options.list(categories, "All categories") },
+        { key: "status", label: "Availability", type: "select", options: options.list(OPERATIONAL, "All statuses") },
         { key: "condition", label: "Condition", type: "select", options: options.list(CONDITIONS, "All conditions") }
-      ], state, (f) => panel("Register", table([
-        ["Item", (e) => link(e.name, "#/equipment/" + e.id)], ["Category", (e) => e.category], ["Qty", (e) => e.quantity], ["Location", (e) => e.location || "Not set"],
-        ["Custodian", (e) => names.user(e.custodianId)], ["Condition", (e) => badge(e.condition)], ["Status", (e) => badge(e.operationalStatus)]
-      ], Hub.store.where("equipment", (e) => matches([e.name, e.serialNumber, e.location, e.brandModel].join(" "), f.q) && (!f.category || e.category === f.category) && (!f.status || e.operationalStatus === f.status) && (!f.condition || e.condition === f.condition)), "No equipment matches. Add an item or clear the filters.")))
+      ], state, f => panel("Register", table([
+        ["Item", e => link(e.name, "#/equipment/" + e.id)],
+        ["Category", e => e.category], ["Qty", e => e.quantity],
+        ["Area", e => names.area(e.functionalAreaId)], ["Location", e => e.location || "Not set"],
+        ["Custodian", e => names.user(e.custodianId)], ["Condition", e => badge(e.condition)],
+        ["Availability", e => badge(e.operationalStatus)]
+      ], Hub.store.where("equipment", e => matches([e.name, e.serialNumber, e.assetCode, e.location, e.brandModel].join(" "), f.q) &&
+        (!f.category || e.category === f.category) && (!f.status || e.operationalStatus === f.status) &&
+        (!f.condition || e.condition === f.condition)), "No equipment matches.")))
     ];
   };
 })();
