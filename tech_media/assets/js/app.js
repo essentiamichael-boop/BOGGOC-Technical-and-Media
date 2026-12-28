@@ -122,7 +122,7 @@
       console.error(error);
       body = empty("This screen could not be shown. Reload the page to try again.", button("Reload", () => location.reload()));
     }
-    const main = h("main", { id: "main", tabindex: "-1" }, body);
+    const main = h("main", { id: "main", tabindex: "-1", class: same ? null : "enter" }, body);
     const updateView = () => {
       root.replaceChildren(Hub.navigation.build(page, main));
       if (same) {

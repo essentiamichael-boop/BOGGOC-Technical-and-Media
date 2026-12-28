@@ -111,6 +111,13 @@
         const roster = Hub.store.where("dutyAssignments", (d) => match(d) && !rules.isDone(d) && d.serviceId && Hub.store.get("services", d.serviceId).date >= Hub.store.today())
           .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
 
+        // Look only: the dark readiness card and its progress ring
+        const feature = (el) => {
+          el.classList.add("readiness");
+          el.style.setProperty("--p", focusItems.length ? statusCounts(focusItems).percent : 0);
+          return el;
+        };
+
         return [
           h("div", { class: "figures" },
             figure(counts.percent + "%", "Checklist completion", `${counts.completed} of ${counts.applicable} applicable checks`),
@@ -118,14 +125,14 @@
             figure(`${recorded} / ${scheduled.size}`, "Attendance recorded", "of workers scheduled"),
             figure(faults.length, "Open faults", `${critical} critical`),
             figure(upcoming().filter((s) => ids.has(s.id)).length, "Upcoming services", next ? "Next: " + fmt.date(next.date) : "None scheduled", "#/services")),
-          panel(focus ? `Readiness: ${focus.title}, ${fmt.date(focus.date)} at ${focus.startTime}` : "Service readiness",
+          feature(panel(focus ? `Readiness: ${focus.title}, ${fmt.date(focus.date)} at ${focus.startTime}` : "Service readiness",
             focus && focusItems.length ? [
               h("div", { class: "big-percent" }, statusCounts(focusItems).percent + "%"),
               meter(focusItems, (i) => `#/services/${focus.id}/checklist/${i.phase}`),
               h("p", { class: "small muted" }, areas.length ? `${focusItems.filter((i) => !rules.isDone(i)).length} checks still open in: ${areas.join(", ")}.` : "Every applicable check is complete."),
               attention.length ? notice(`${attention.length} required before-service check(s) need attention: ${attention.map((i) => i.title).join("; ")}.`, "danger") : null
             ] : empty(focus ? "This service has no checklist yet." : "No upcoming service matches these filters."),
-            focus && link("Open checklist", `#/services/${focus.id}/checklist/before`, "small")),
+            focus && link("Open checklist", `#/services/${focus.id}/checklist/before`, "small"))),
           h("div", { class: "grid2" },
             panel(`Outstanding tasks (${outstanding.length})`, list(overdue.concat(outstanding.filter((t) => !rules.isOverdue(t))).slice(0, 8).map(taskRow), "No outstanding tasks."), link("Open roster", "#/roster", "small")),
             h("div", null,
