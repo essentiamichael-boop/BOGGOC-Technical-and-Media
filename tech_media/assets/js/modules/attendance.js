@@ -15,6 +15,7 @@
     })).sort((a, b) => b.date.localeCompare(a.date));
 
   const recordFor = (eventId, workerId) => Hub.store.all("attendance").find(a => a.eventId === eventId && a.workerId === workerId);
+  const canManageSession = session => Hub.auth.isHead() || (!!session.functionalAreaId && Hub.auth.manages(session.functionalAreaId));
   const canRecord = (worker, session) => Hub.auth.isHead() ||
     (!!session.functionalAreaId && Hub.auth.manages(session.functionalAreaId) && worker.functionalAreaIds.includes(session.functionalAreaId));
 
@@ -143,7 +144,7 @@
     return [
       pageHead("Attendance", "Record service attendance for approved department members.", [
         Hub.auth.isLeader() && button("Create session", createSession, { kind: "primary", icon: "plus" }),
-        session && session.status === "Open" && canRecord({ functionalAreaIds: [] }, session) && button("Close session", () => confirm("Close attendance", "No more attendance changes can be made for this session.", "Close session", closeSession), { kind: "small" })
+        session && session.status === "Open" && canManageSession(session) && button("Close session", () => confirm("Close attendance", "No more attendance changes can be made for this session.", "Close session", closeSession), { kind: "small" })
       ]),
       chosen ? [
         h("div", { class: "filters" }, h("div", { class: "field" }, h("label", { for: "event-picker" }, "Attendance session"), picker)),
