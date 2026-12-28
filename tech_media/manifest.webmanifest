@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "BOGGOC Technical, Media & Electrical Hub",
+  "short_name": "BOGGOC Hub",
+  "description": "Technical and Media Department Hub",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f6f3",
+  "theme_color": "#15372a",
+  "icons": [
+    {
+      "src": "assets/images/logo-placeholder.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
