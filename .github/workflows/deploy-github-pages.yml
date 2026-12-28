@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: find tech_media/assets/js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Set up GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload website files
