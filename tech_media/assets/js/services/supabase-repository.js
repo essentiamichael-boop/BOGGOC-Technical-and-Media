@@ -48,6 +48,7 @@
     "update_my_checklist_item",
     "update_my_duty_assignment",
     "update_my_duty_assignment_note",
+    "update_my_duty_assignment_with_note",
     "update_service_with_reschedule",
     "create_service_with_checklist",
     "create_checklist_template_with_items",
