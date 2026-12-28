@@ -50,23 +50,68 @@
       const planned = service ? Hub.store.where("checklistItems", (i) => i.serviceId === service.id) : plannedItems(source);
       const marking = ["Ready", "Completed"].includes(v.status) && (!service || v.status !== service.status);
       const warning = marking ? readinessWarning(planned, v.status) : null;
-      const apply = () => {
+      const apply = async () => {
         let saved;
+        const toDb = (value) => String(value || "").toLowerCase().replace(/ /g, "_");
         if (service) {
-          // Move checklist and open duty due dates with the service date
+          const patch = {
+            title: v.title, service_type: v.type, service_date: v.date,
+            start_time: v.startTime, end_time: v.endTime, venue: v.venue || null,
+            status: toDb(v.status), notes: v.notes || null
+          };
+          // Keep the related due dates aligned with a moved service date.
           if (v.date !== service.date) {
             const moved = Math.round((new Date(v.date + "T12:00") - new Date(service.date + "T12:00")) / 86400000);
-            Hub.store.where("checklistItems", (i) => i.serviceId === service.id).forEach((i) => Hub.store.update("checklistItems", i.id, { dueAt: v.date + i.dueAt.slice(10) }));
-            Hub.store.where("dutyAssignments", (d) => d.serviceId === service.id && !rules.isDone(d) && d.dueAt).forEach((d) => {
-              const day = new Date(d.dueAt.slice(0, 10) + "T12:00");
+            const checklist = Hub.store.where("checklistItems", (i) => i.serviceId === service.id && i.dueAt);
+            const duties = Hub.store.where("dutyAssignments", (d) => d.serviceId === service.id && !rules.isDone(d) && d.dueAt);
+            for (const item of checklist) {
+              const nextDue = v.date + item.dueAt.slice(10);
+              await Hub.repository.update("service_checklist_items", item.id, { due_at: nextDue });
+            }
+            for (const duty of duties) {
+              const day = new Date(duty.dueAt.slice(0, 10) + "T12:00");
               day.setDate(day.getDate() + moved);
-              Hub.store.update("dutyAssignments", d.id, { dueAt: day.toISOString().slice(0, 10) + d.dueAt.slice(10) });
-            });
+              const nextDue = day.toISOString().slice(0, 10) + duty.dueAt.slice(10);
+              await Hub.repository.update("duty_assignments", duty.id, { due_at: nextDue });
+            }
           }
-          saved = Hub.store.update("services", service.id, v);
+          const remote = await Hub.repository.update("services", service.id, patch);
+          saved = Hub.store.update("services", service.id, Object.assign({}, v, { status: v.status }));
+          if (!saved) throw new Error("The service could not be refreshed after saving.");
         } else {
-          saved = Hub.store.insert("services", "svc", Object.assign({ workerIds: [], report: {} }, v));
-          if (source) Hub.checklists.copyInto(saved, source);
+          const remote = await Hub.repository.insert("services", {
+            title: v.title, service_type: v.type, service_date: v.date,
+            start_time: v.startTime, end_time: v.endTime, venue: v.venue || null,
+            status: toDb(v.status), notes: v.notes || null
+          });
+          saved = Hub.store.insert("services", "svc", Object.assign({ workerIds: [], report: {} }, v, { id: remote.id }));
+          if (source) {
+            const rows = [];
+            const template = Hub.store.get("checklistTemplates", source);
+            const sourceItems = template
+              ? Object.entries(template.phases).flatMap(([phase, items]) => items.map(i => Object.assign({}, i, { phase })))
+              : Hub.store.where("checklistItems", (i) => i.serviceId === source);
+            for (const item of sourceItems) {
+              const [hh, mm] = saved.startTime.split(":").map(Number);
+              const total = Math.min(1439, Math.max(0, hh * 60 + mm + (item.offsetMin || 0)));
+              const time = String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+              const dueAt = template ? saved.date + "T" + time : saved.date + String(item.dueAt || "").slice(10);
+              const row = await Hub.repository.insert("service_checklist_items", {
+                service_id: saved.id, template_item_id: template ? item.id : item.templateItemId || null,
+                title: item.title, description: item.description || null, phase: item.phase,
+                functional_area_id: item.functionalAreaId || null, assigned_to: null,
+                status: "not_started", priority: toDb(item.priority || "Normal"),
+                is_required: item.required !== false, due_at: dueAt, progress_note: null,
+                sort_order: item.sortOrder || 0
+              });
+              Hub.store.insert("checklistItems", "item", {
+                id: row.id, serviceId: saved.id, templateItemId: row.template_item_id, phase: row.phase,
+                title: row.title, description: row.description || "", functionalAreaId: row.functional_area_id,
+                assigneeId: "", status: "Not started", priority: String(row.priority || "normal").replace(/_/g, " ").replace(/^./, x => x.toUpperCase()),
+                required: row.is_required, dueAt: row.due_at, note: "", completedAt: null, completedBy: null
+              });
+            }
+          }
         }
         Hub.store.log(me(), service ? "updated" : "created", "service", saved.id, `${service ? "Updated" : "Created"} service “${saved.title}”`);
         if (warning) Hub.store.log(me(), "override", "service", saved.id, `Override: marked “${saved.title}” ${saved.status} with ${warning.short}`);
