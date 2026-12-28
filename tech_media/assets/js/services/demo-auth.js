@@ -3,7 +3,7 @@
 window.Hub = window.Hub || {};
 (function () {
   const ROLES = {
-    department_head: { label: "Department Head", pages: ["dashboard", "services", "roster", "attendance", "training", "announcements", "faults"] },
+    department_head: { label: "Department Head", pages: ["dashboard", "services", "roster", "attendance", "training", "announcements", "faults", "equipment"] },
     team_leader: { label: "Team Leader / Supervisor", pages: ["dashboard", "services", "roster", "attendance", "training", "announcements"] },
     worker: { label: "Department Worker", pages: ["dashboard", "services", "roster", "attendance", "training", "announcements"] },
     church_leadership: { label: "Read-only Church Leadership", pages: ["dashboard"] }
