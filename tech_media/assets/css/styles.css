@@ -269,3 +269,43 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
     animation-timing-function: ease-out;
   }
 }
+
+
+/* Account controls live in the navigation, not above the dashboard content. */
+.account-menu { position: relative; margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid rgb(255 255 255 / .18); }
+.account-menu summary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); min-height: 42px; padding: var(--s2); border-radius: 6px; color: var(--on-dark); cursor: pointer; list-style: none; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu summary:hover, .account-menu[open] summary { background: rgb(255 255 255 / .1); }
+.account-menu summary > span:first-of-type { font-weight: 650; overflow-wrap: anywhere; }
+.account-role { width: 100%; padding-left: 1.8rem; opacity: .72; font-size: .74rem; }
+.account-menu-panel { display: grid; gap: var(--s2); padding: var(--s3); margin-top: var(--s1); border-radius: var(--radius); background: rgb(0 0 0 / .16); animation: hub-panel-in .18s ease-out both; }
+.account-menu-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.account-menu-panel .btn { justify-self: start; }
+.drawer .account-menu { margin-top: var(--s3); }
+.drawer .account-menu-panel { background: rgb(255 255 255 / .1); }
+@media (max-width: 860px) {
+  .account-menu { margin-top: var(--s3); }
+  .drawer .account-menu { border-top: 1px solid rgb(255 255 255 / .18); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel, .figures, .page-head, .empty, .notice, .table-wrap {
+    animation: hub-panel-in .24s cubic-bezier(.2, .75, .25, 1) both;
+  }
+  .account-menu summary { transition: background-color .18s ease, color .18s ease; }
+  .account-menu-panel { transform-origin: top; }
+  input, select, textarea {
+    transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--green-700);
+    box-shadow: 0 0 0 3px rgb(31 77 54 / .12);
+    outline: none;
+  }
+  dialog[open] { animation: hub-dialog-in .2s ease-out both; }
+  dialog[open]::backdrop { animation: hub-backdrop-in .18s ease-out both; }
+  @keyframes hub-dialog-in {
+    from { opacity: 0; transform: translateY(10px) scale(.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes hub-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+}
