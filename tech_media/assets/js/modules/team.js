@@ -181,7 +181,7 @@
         { key: "area", label: "Functional area", type: "select", options: options.areas("All areas") },
         { key: "active", label: "Status", type: "select", options: [["", "All"], ["yes", "Active"], ["no", "Awaiting approval"]] }
       ], state, f => panel("Accounts", table([
-        ["Name", w => link(w.fullName, "#/team/" + w.id)],
+        ["Name", w => h("div", { class: "team-person" }, w.avatarUrl ? h("img", { class: "team-avatar", src: w.avatarUrl, alt: "" }) : h("span", { class: "team-avatar team-avatar-fallback", "aria-hidden": "true" }, (w.displayName || "U").slice(0,1).toUpperCase()), link(w.fullName, "#/team/" + w.id))],
         ["Role", w => w.role],
         ["Functional areas", w => w.functionalAreaIds.map(names.area).join(", ") || "None"],
         ["Competencies", w => w.skills.join(", ") || "None"],
