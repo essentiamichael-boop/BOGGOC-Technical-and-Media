@@ -27,14 +27,14 @@
     const profiles = arr(s, "profiles_directory");
     const areas = arr(s, "functional_areas");
     const users = profiles.map(p => ({
-      id: p.id, fullName: p.full_name, displayName: String(p.full_name || "").split(" ")[0],
+      id: p.id, fullName: p.full_name, displayName: String(p.full_name || "").trim().split(/\s+/)[0] || "there", avatarUrl: p.avatar_url || "",
       email: "", phone: "", role: p.role, roleLabel: roleLabel(p.role), active: !!p.is_active,
       functionalAreaIds: userAreas(memberships, p.id), skills: userSkills(competencies, p.id),
       level: userSkills(competencies, p.id)[0] || "", availability: "", electricalAuthorised: userSkills(competencies, p.id).some(code => ["electrical_authorised", "electrical_authorized", "electrical_work"].includes(String(code).toLowerCase())),
       notes: "", createdAt: ""
     }));
     if (currentProfile && !users.some(u => u.id === currentProfile.id)) {
-      users.push({ id: currentProfile.id, fullName: currentProfile.fullName, displayName: String(currentProfile.fullName || "").split(" ")[0],
+      users.push({ id: currentProfile.id, fullName: currentProfile.fullName, displayName: String(currentProfile.fullName || "").trim().split(/\s+/)[0] || "there", avatarUrl: currentProfile.avatarUrl || "",
         role: currentProfile.role, roleLabel: roleLabel(currentProfile.role), active: true, functionalAreaIds: userAreas(memberships, currentProfile.id), skills: userSkills(competencies, currentProfile.id),
         email: "", phone: "", level: userSkills(competencies, currentProfile.id)[0] || "", availability: "", electricalAuthorised: userSkills(competencies, currentProfile.id).some(code => ["electrical_authorised", "electrical_authorized"].includes(String(code).toLowerCase())), notes: "", createdAt: "" });
     }
