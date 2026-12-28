@@ -27,6 +27,6 @@ window.Hub = window.Hub || {};
       const id = this.userId;
       return !!id && (record.assigneeId === id || record.backupAssigneeId === id || (record.collaboratorIds || []).includes(id));
     },
-    canUpdateTask(record) { return this.isLeader() && this.manages(record.functionalAreaId) || this.owns(record); }
+    canUpdateTask(record) { return this.manages(record.functionalAreaId) || record.assigneeId === this.userId; }
   };
 })();
