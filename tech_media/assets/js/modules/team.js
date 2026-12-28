@@ -1,6 +1,6 @@
 /* Existing Supabase profiles, approved area memberships and competencies. */
 (function () {
-  const { h, badge, button, link, fmt, names, options, panel, pageHead, list, table, filtered, facts, form, confirm, toast, empty, notice, rules } = Hub.ui;
+  const { h, badge, button, link, fmt, names, options, panel, pageHead, list, table, filtered, matches, facts, form, confirm, toast, empty, notice, rules } = Hub.ui;
   const state = { q: "", area: "", active: "" };
   const ROLE_OPTIONS = [
     ["worker", "Department Worker"], ["team_leader", "Technical Unit Head / Team Leader"],
