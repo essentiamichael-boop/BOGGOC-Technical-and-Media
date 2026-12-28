@@ -100,12 +100,21 @@
       body = empty("This screen could not be shown. Reload the page to try again.", button("Reload", () => location.reload()));
     }
     const main = h("main", { id: "main", tabindex: "-1" }, body);
-    root.replaceChildren(Hub.navigation.build(page, main));
-    if (same) {
-      window.scrollTo(0, scroll);
-      const again = focusedId && document.getElementById(focusedId);
-      if (again) again.focus({ preventScroll: true });
-    } else window.scrollTo(0, 0);
+    const updateView = () => {
+      root.replaceChildren(Hub.navigation.build(page, main));
+      if (same) {
+        window.scrollTo(0, scroll);
+        const again = focusedId && document.getElementById(focusedId);
+        if (again) again.focus({ preventScroll: true });
+      } else window.scrollTo(0, 0);
+    };
+    // Use the browser's lightweight shared-element transition when supported.
+    // Older browsers and reduced-motion users get the immediate, accessible update.
+    if (!same && typeof document.startViewTransition === "function" &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      try { document.startViewTransition(updateView); }
+      catch (_) { updateView(); }
+    } else updateView();
   }
 
   async function startAuthenticated() {
