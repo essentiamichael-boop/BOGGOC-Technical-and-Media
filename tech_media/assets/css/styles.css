@@ -253,3 +253,19 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
     transition-duration: .01ms !important;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar .nav a[aria-current="page"],
+  .bottom-nav [aria-current="page"] {
+    view-transition-name: hub-active-navigation;
+  }
+  ::view-transition-group(hub-active-navigation) {
+    animation-duration: .22s;
+    animation-timing-function: cubic-bezier(.2, .75, .25, 1);
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: .2s;
+    animation-timing-function: ease-out;
+  }
+}
