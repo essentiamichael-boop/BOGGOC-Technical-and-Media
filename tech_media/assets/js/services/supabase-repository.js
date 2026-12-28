@@ -126,13 +126,18 @@
     },
     async updateProfile(id, patch) {
       const allowed = ["role", "is_active"];
-      if (!patch || Object.keys(patch).some(key => !allowed.includes(key))) {
+      if (!patch || Object.keys(patch).length === 0 || Object.keys(patch).some(key => !allowed.includes(key))) {
         throw new Error("Only role and active status can be changed here.");
       }
-      const { data, error } = await db().from("profiles").update(patch)
-        .eq("id", id).select("id,full_name,role,is_active").single();
+      const { data, error } = await db().rpc("admin_update_profile", {
+        p_profile_id: id,
+        p_role: Object.prototype.hasOwnProperty.call(patch, "role") ? patch.role : null,
+        p_is_active: Object.prototype.hasOwnProperty.call(patch, "is_active") ? !!patch.is_active : null
+      });
       if (error) throw error;
-      return data;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row) throw new Error("The staff profile could not be updated.");
+      return row;
     },
     async remove(name, id) {
       if (!TABLES.includes(name) || name === "profiles_directory") throw new Error("This data source is read-only.");
