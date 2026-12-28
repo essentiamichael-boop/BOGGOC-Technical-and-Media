@@ -79,8 +79,9 @@
     const attendance = arr(s,"attendance_records").map(a => ({ id:a.id, eventId:a.session_id, workerId:a.worker_id, status:label(a.attendance_status),
       recordedBy:a.marked_by || "", recordedAt:a.checked_in_at || a.created_at || "", note:a.notes || "" }));
     const reports = arr(s,"department_reports").map(r => ({ id:r.id, title:r.title, type:r.report_type, functionalAreaId:r.functional_area_id,
-      date:dateOnly(r.report_date), content:r.report_content || "", highlights:r.highlights || "", challenges:r.challenges || "",
-      recommendations:r.recommendations || "", status:statusLabel(r.status), submittedBy:r.submitted_by, reviewedBy:r.reviewed_by, reviewNotes:r.review_notes || "" }));
+      date:dateOnly(r.report_date), periodStart:dateOnly(r.period_start), periodEnd:dateOnly(r.period_end), content:r.report_content || "", highlights:r.highlights || "", challenges:r.challenges || "",
+      recommendations:r.recommendations || "", status:statusLabel(r.status), submittedBy:r.submitted_by, reviewedBy:r.reviewed_by, reviewedAt:r.reviewed_at || "",
+      reviewNotes:r.review_notes || "", createdAt:r.created_at || "", updatedAt:r.updated_at || "" }));
     const reads = arr(s,"announcement_reads");
     const announcements = arr(s,"announcements").map(a => ({ id:a.id, title:a.title, body:a.message, category:label(a.announcement_type),
       authorId:a.created_by, createdAt:dateOnly(a.created_at), expiresAt:dateOnly(a.expires_at), pinned:a.priority === "important", publishAt:a.publish_at || "", priority:a.priority,
