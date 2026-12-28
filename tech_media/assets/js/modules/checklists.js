@@ -10,9 +10,9 @@
   async function copyInto(service, sourceId) {
     const template = Hub.store.get("checklistTemplates", sourceId);
     const [hh, mm] = service.startTime.split(":").map(Number);
-    const sourceItems = template
+    const sourceItems = (template
       ? Object.entries(template.phases).flatMap(([phase, items]) => items.map(item => Object.assign({}, item, { phase })))
-      : Hub.store.where("checklistItems", item => item.serviceId === sourceId);
+      : Hub.store.where("checklistItems", item => item.serviceId === sourceId)).filter(item => Hub.auth.manages(item.functionalAreaId));
     for (const item of sourceItems) {
       const total = Math.min(1439, Math.max(0, hh * 60 + mm + (item.offsetMin || 0)));
       const time = String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
@@ -41,7 +41,13 @@
       completed_by: status === "Completed" ? me() : null };
     if (note !== undefined) patch.progress_note = note || null;
     try {
-      const remote = await Hub.repository.update("service_checklist_items", item.id, patch);
+      let remote;
+      if (Hub.auth.manages(item.functionalAreaId)) {
+        remote = await Hub.repository.update("service_checklist_items", item.id, patch);
+      } else {
+        await Hub.repository.call("update_my_checklist_item", { p_item_id: item.id, p_status: dbStatus, p_note: note === undefined ? item.note || null : note || null });
+        remote = { completed_at: patch.completed_at, completed_by: patch.completed_by };
+      }
       const local = Object.assign({}, item, { status, completedAt: remote.completed_at, completedBy: remote.completed_by, note: note === undefined ? item.note : note });
       Hub.store.applyRemote("update", "checklistItems", local);
       log(status === "Completed" ? "completed" : "updated", local, status === "Completed" ? `Completed “${item.title}”` : `Changed “${item.title}” from ${item.status} to ${status}`);
@@ -123,7 +129,7 @@
         item.note && h("p", { class: "note" }, item.note)),
       h("div", { class: "side" }, status,
         can && h("div", { class: "actions" },
-          button("Note", () => form("Note on " + item.title, [{ name: "note", label: "Note", type: "textarea", value: item.note }], async (v) => { await Hub.repository.update("service_checklist_items", item.id, { progress_note: v.note || null }); Hub.store.applyRemote("update", "checklistItems", Object.assign({}, item, v)); log("noted", item, `Added a note to “${item.title}”`); toast("Note saved"); }), { kind: "small" }),
+          button("Note", () => form("Note on " + item.title, [{ name: "note", label: "Note", type: "textarea", value: item.note }], async (v) => { await setStatus(item, item.status, v.note); log("noted", item, `Added a note to “${item.title}”`); toast("Note saved"); }), { kind: "small" }),
           supervisor && button("Edit", () => editItem(service, item), { kind: "small" }),
           supervisor && button("Remove", () => confirm("Remove check", `Remove “${item.title}” from this service?`, "Remove", async () => { await Hub.repository.remove("service_checklist_items", item.id); Hub.store.applyRemote("delete", "checklistItems", item); log("removed", item, `Removed check “${item.title}”`); }), { kind: "small danger" }))));
   }
