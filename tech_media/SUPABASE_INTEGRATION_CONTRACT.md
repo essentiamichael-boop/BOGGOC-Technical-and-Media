@@ -100,7 +100,7 @@ The branch `supabase-backend-integration` currently includes:
 - Live database operations for services, service checklist items, checklist templates and duty assignments.
 - Atomic RPCs for service creation with checklist rows, service date rescheduling and checklist template creation.
 - Worker task updates routed through active-account and assignment-checked RPCs.
-- The UI currently exposes Dashboard, Service Operations, Checklists, Duty Roster, Attendance, Training, Announcements, Equipment and Maintenance/Faults. Team, Reports and Settings remain unavailable until their screen writes are migrated.
+- The UI exposes Dashboard, Service Operations, Checklists, Duty Roster, Attendance, Training, Announcements, Equipment, Maintenance/Faults, Reports, Settings and Department Head administration of existing team profiles. New account invitations are still performed through Supabase Authentication rather than the browser app.
 - The database has no critical security findings and no performance warnings at the last check. This does not replace real-account end-to-end testing.
 
-This branch is not deployed or merged. Do not enable production use until the remaining modules and role-based end-to-end tests are complete.
+This branch is not deployed or merged. Before production use, test every role with real accounts on desktop and mobile, confirm all RLS denial paths, and decide whether to add an in-app invitation service. Equipment transfer requests and the old technical-requirements tracker are not exposed in this staged version.
