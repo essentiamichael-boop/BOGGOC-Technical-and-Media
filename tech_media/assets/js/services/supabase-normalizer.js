@@ -8,7 +8,7 @@
   const timeOnly = (v) => v ? String(v).slice(0, 5) : "";
   const label = (v) => String(v || "").split("_").map(x => x ? x[0].toUpperCase() + x.slice(1) : "").join(" ");
   const roleLabel = (v) => ({ department_head:"Department Head", team_leader:"Team Leader / Supervisor", worker:"Department Worker", church_leadership:"Read-only Church Leadership" }[v] || label(v));
-  const statusLabel = (v) => ({ not_started:"Not started", in_progress:"In progress", not_applicable:"Not applicable", in_preparation:"In Preparation", daily_operations:"Daily Operations", weekly_report:"Weekly Report", service_readiness:"Service Readiness" }[v] || label(v));
+  const statusLabel = (v) => ({ assigned:"Not started", accepted:"Accepted", not_started:"Not started", in_progress:"In progress", not_applicable:"Not applicable", in_preparation:"In Preparation", daily_operations:"Daily Operations", weekly_report:"Weekly Report", service_readiness:"Service Readiness" }[v] || label(v));
   const userAreas = (rows, id) => rows.filter(x => x.profile_id === id && x.assignment_status === "approved").map(x => x.functional_area_id);
   const userSkills = (rows, id) => rows.filter(x => x.profile_id === id && x.approval_status === "approved").map(x => x.competency_code);
   const settingsDefaults = {
@@ -57,7 +57,7 @@
       completedAt:i.completed_at || "", completedBy:i.completed_by || "" }));
     const dutyAssignments = arr(s,"duty_assignments").map(d => ({ id:d.id, serviceId:d.service_id || "", title:d.title, instructions:d.instructions || "",
       assigneeId:d.assigned_to || "", backupAssigneeId:d.backup_worker_id || "", collaboratorIds:[], functionalAreaId:d.functional_area_id,
-      dueAt:d.due_at || "", priority:label(d.priority) || "Normal", status:statusLabel(d.status), needsBackup:false, electrical:false }));
+      dueAt:d.due_at || "", priority:label(d.priority) || "Normal", status:statusLabel(d.status), needsBackup:!!d.needs_backup, electrical:!!d.electrical, collaboratorIds:d.collaborator_ids || [], note:d.progress_note || "" }));
     const equipment = arr(s,"equipment").map(e => ({ id:e.id, name:e.name, category:e.category || "Other", brandModel:[e.brand,e.model].filter(Boolean).join(" "),
       serialNumber:e.serial_number || "", quantity:1, condition:label(e.condition) || "Unknown", operationalStatus:label(e.availability) || "Unknown",
       location:e.current_location || "", custodianId:"", acquiredAt:e.purchase_date || "", lastInspectionAt:"", notes:e.notes || "" }));
