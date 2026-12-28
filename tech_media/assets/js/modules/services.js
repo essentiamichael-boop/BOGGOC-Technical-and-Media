@@ -39,7 +39,7 @@
       { name: "endTime", label: "Expected finish time", type: "time", value: s.endTime, required: true },
       !service && { name: "source", label: "Starting checklist (you can change it afterwards)", type: "select", options: sources, value: draft ? draft.source : sources[1] ? sources[1][0] : "", wide: true },
       { name: "notes", label: "Notes", type: "textarea", value: s.notes }
-    ], (v) => {
+    ], async (v) => {
       if (v.endTime <= v.startTime) return { endTime: "Finish time must be after the start time." };
       if (service && !Hub.store.get("services", service.id)) return { title: "This service no longer exists." };
       const entered = Object.assign({}, v);
@@ -122,7 +122,7 @@
         setTimeout(() => confirm(warning.title, warning.message, "Mark " + v.status, apply, () => Hub.forms.service(service, entered)), 0);
         return null;
       }
-      apply();
+      await apply();
       return null;
     }, "Save service");
   };
