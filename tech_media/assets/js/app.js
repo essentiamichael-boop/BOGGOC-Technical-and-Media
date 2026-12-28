@@ -21,6 +21,8 @@
   let loading = false;
   let ready = false;
   let bootPromise = null;
+  let splashComplete = false;
+  const splashDelay = new Promise(resolve => setTimeout(() => { splashComplete = true; resolve(); }, 3500));
 
   function route() {
     const [page = "dashboard", ...params] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -28,6 +30,7 @@
   }
 
   function login(errorMessage, infoMessage, initialMode) {
+    if (!splashComplete) { splashDelay.then(() => login(errorMessage, infoMessage, initialMode)); return; }
     let mode = initialMode || "signin";
     const card = h("section", { class: "panel login-panel" });
     const themeSwitch = button(Hub.theme.current === "dark" ? "Switch to light mode" : "Switch to dark mode", () => {
@@ -138,6 +141,7 @@
   }
 
   async function startAuthenticated() {
+    if (!splashComplete) { await splashDelay; }
     if (!Hub.session.authenticated) { ready = false; login(); return; }
     if (ready) { render(); return; }
     if (bootPromise) return bootPromise;
@@ -172,7 +176,8 @@
     } else startAuthenticated();
   });
 
-  Hub.session.init().then(profile => {
+  Hub.session.init().then(async profile => {
+    await splashDelay;
     if (profile) return startAuthenticated();
     ready = false;
     login();
