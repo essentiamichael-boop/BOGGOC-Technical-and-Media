@@ -69,6 +69,7 @@
       equipmentId:f.equipment_id || "", systemName:"", location:"", reportedBy:f.reported_by, reportedAt:f.created_at || "", dueAt:"",
       priority:label(f.severity) || "Normal", impact:"", assignedTo:f.assigned_to || "", status:statusLabel(f.status), electrical:!!f.requires_electrical_authorisation,
       resolutionNotes:f.repair_notes || "", resolvedAt:f.resolved_at || "", updates:[], updatedAt:f.created_at || "" }));
+    const attendanceSessions = arr(s,"attendance_sessions").map(a => ({ id:a.id, serviceId:a.service_id || "", title:a.title, sessionType:a.session_type, functionalAreaId:a.functional_area_id || "", date:dateOnly(a.session_date), startTime:timeOnly(a.start_time), endTime:timeOnly(a.end_time), status:statusLabel(a.status) }));
     const attendance = arr(s,"attendance_records").map(a => ({ id:a.id, eventId:a.session_id, workerId:a.worker_id, status:label(a.attendance_status),
       recordedBy:a.marked_by || "", recordedAt:a.checked_in_at || a.created_at || "", note:a.notes || "" }));
     const reports = arr(s,"department_reports").map(r => ({ id:r.id, title:r.title, type:r.report_type, functionalAreaId:r.functional_area_id,
@@ -110,7 +111,7 @@
     const settings = Object.assign({}, settingsDefaults);
     settingRows.forEach(r => { if (Object.prototype.hasOwnProperty.call(settingsDefaults,r.setting_key)) settings[r.setting_key] = r.setting_value; });
     return { version:1, settings, users, functionalAreas, services, checklistTemplates, checklistItems, dutyAssignments,
-      equipment, equipmentMovements, faultReports, attendance, reports, reportNotes:{}, announcements, trainingSessions,
+      equipment, equipmentMovements, faultReports, attendance, attendanceSessions, reports, reportNotes:{}, announcements, trainingSessions,
       technicalRequirements:[], activityLog:[] };
   };
 })();
