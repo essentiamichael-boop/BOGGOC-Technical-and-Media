@@ -177,3 +177,17 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
 @media (prefers-reduced-motion: no-preference) {
   .meter a, .btn, .tick { transition: background-color .15s, border-color .15s; }
 }
+
+
+/* Secure sign-in and authenticated account bar */
+.login-shell { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); }
+.login-panel { width: min(100%, 460px); display: grid; gap: var(--s4); }
+.login-panel .brand { margin: 0; }
+.login-panel h1 { margin-top: var(--s2); }
+.login-form { display: grid; gap: var(--s3); }
+.login-form label { display: grid; gap: var(--s1); }
+.account-name { font-size: .86rem; font-weight: 700; white-space: nowrap; }
+@media (max-width: 640px) {
+  .login-shell { padding: var(--s3); }
+  .account-name { white-space: normal; }
+}

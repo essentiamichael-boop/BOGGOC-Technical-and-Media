@@ -1,7 +1,7 @@
 /* Duty Roster: assignments by service, area or worker, plus My Duties. */
 (function () {
   const { h, badge, button, link, fmt, names, options, panel, pageHead, table, filtered, matches, form, toast, empty, notice, rules, staff } = Hub.ui;
-  const STATUSES = ["Not started", "In progress", "Completed", "Blocked", "Cancelled"];
+  const STATUSES = ["Not started", "Accepted", "In progress", "Completed", "Blocked", "Cancelled"];
   const state = { q: "", status: "", area: "" };
   let view = "service";
   const me = () => Hub.auth.userId;
@@ -25,7 +25,7 @@
       { name: "electrical", label: "Involves electrical installation, repair or hazardous work", type: "checkbox", value: d.electrical, wide: true, hint: "Only competent, authorised people may do this work. This check is a demo safeguard, not real security." },
       { name: "collaboratorIds", label: "Collaborators (optional)", type: "multi", options: (v) => staff.choices(limits(v), v.collaboratorIds), value: d.collaboratorIds },
       { name: "instructions", label: "Instructions", type: "textarea", value: d.instructions }
-    ], (v) => {
+    ], async (v) => {
       if (v.backupAssigneeId && v.backupAssigneeId === v.assigneeId) return { backupAssigneeId: "Choose someone other than the assigned worker." };
       if (duty && !Hub.store.get("dutyAssignments", duty.id)) return { title: "This duty no longer exists." };
       if (v.serviceId && !Hub.store.get("services", v.serviceId)) return { serviceId: "That service no longer exists. Choose another." };
@@ -42,7 +42,21 @@
       const same = Hub.store.where("dutyAssignments", (x) => (!duty || x.id !== duty.id) && x.status !== "Cancelled" && x.serviceId === v.serviceId && x.functionalAreaId === v.functionalAreaId && x.assigneeId === v.assigneeId && x.dueAt === v.dueAt && x.title.toLowerCase() === v.title.toLowerCase());
       if (same.length) return { title: "This duty is already assigned for the same service, person and time." };
       const before = duty ? duty.assigneeId : "";
-      const saved = duty ? Hub.store.update("dutyAssignments", duty.id, v) : Hub.store.insert("dutyAssignments", "task", v);
+      const toDb = (value) => String(value || "").toLowerCase().replace(/ /g, "_");
+      const payload = {
+        service_id: v.serviceId || null, title: v.title, instructions: v.instructions || null,
+        assigned_to: v.assigneeId || null, backup_worker_id: v.backupAssigneeId || null,
+        functional_area_id: v.functionalAreaId, assigned_by: Hub.auth.userId, due_at: v.dueAt ? new Date(v.dueAt).toISOString() : null,
+        priority: toDb(v.priority), status: ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[v.status] || "assigned",
+        needs_backup: !!v.needsBackup, electrical: !!v.electrical,
+        collaborator_ids: v.collaboratorIds || [], progress_note: v.note || null
+      };
+      const remote = duty
+        ? await Hub.repository.update("duty_assignments", duty.id, payload)
+        : await Hub.repository.insert("duty_assignments", payload);
+      const saved = duty
+        ? Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, duty, v))
+        : Hub.store.applyRemote("insert", "dutyAssignments", Object.assign({}, v, { id: remote.id }));
       const change = duty && before !== v.assigneeId ? `Reassigned “${saved.title}” from ${names.user(before)} to ${names.user(v.assigneeId)}`
         : duty ? `Updated duty “${saved.title}”` : `Assigned “${saved.title}” to ${names.user(v.assigneeId)}`;
       Hub.store.log(me(), "assigned", "duty", saved.id, change);
@@ -52,30 +66,55 @@
 
   function actions(d) {
     if (!Hub.auth.canUpdateTask(d)) return "View only";
+    const manager = Hub.auth.manages(d.functionalAreaId);
     const invalid = rules.dutyProblems(d).length > 0;
     const blockedTitle = invalid ? "Reassign first: someone on this duty is no longer eligible" : null;
-    const move = (status) => () => {
-      if (!Hub.auth.canUpdateTask(d) || rules.dutyProblems(d).length) return toast(blockedTitle || "Your role cannot change this duty", "bad");
-      Hub.store.update("dutyAssignments", d.id, { status });
+    const saveStatus = async (status) => {
+      if (!Hub.auth.canUpdateTask(d) || (manager && invalid)) throw new Error(blockedTitle || "Your role cannot change this duty.");
+      const dbStatus = ({ "Not started":"assigned", "Accepted":"accepted", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[status];
+      if (manager) await Hub.repository.update("duty_assignments", d.id, { status: dbStatus, completed_at: status === "Completed" ? new Date().toISOString() : null });
+      else await Hub.repository.call("update_my_duty_assignment", { p_assignment_id: d.id, p_status: dbStatus });
+      Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status, completedAt: status === "Completed" ? new Date().toISOString() : null }));
       Hub.store.log(me(), "updated", "duty", d.id, `Marked “${d.title}” ${status}`);
       toast(`${d.title}: ${status}`);
       Hub.app.refresh();
     };
     const note = () => form("Update duty", [
-      { name: "status", label: "Status", type: "select", options: options.list(invalid ? [...new Set([d.status, "Blocked"])] : STATUSES.filter((s) => s !== "Cancelled")), value: d.status },
-      { name: "note", label: "Note or blocker", type: "textarea", value: d.note }
-    ], (v) => {
-      if (v.status === "Blocked" && !v.note) return { note: "Say what is blocking this duty." };
-      if (invalid && v.status !== d.status && v.status !== "Blocked") return { status: blockedTitle };
-      Hub.store.update("dutyAssignments", d.id, v);
-      Hub.store.log(me(), "updated", "duty", d.id, `Updated “${d.title}” (${v.status})`);
-      toast("Duty updated");
+      { name: "note", label: "Note or blocker", type: "textarea", value: d.note, required: d.status === "In progress" }
+    ], async (v) => {
+      if (!manager) {
+        await Hub.repository.call("update_my_duty_assignment_note", { p_assignment_id: d.id, p_note: v.note || "" });
+      } else {
+        await Hub.repository.update("duty_assignments", d.id, { progress_note: v.note || null });
+      }
+      Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { note: v.note }));
+      toast("Duty note saved");
     });
-    return h("div", { class: "actions" },
-      d.status !== "Completed" ? button("Complete", move("Completed"), { kind: "small primary", disabled: invalid, title: blockedTitle })
-        : button("Reopen", move("Not started"), { kind: "small", disabled: invalid, title: blockedTitle }),
-      button("Note", note, { kind: "small" }),
-      Hub.auth.manages(d.functionalAreaId) && button("Edit", () => Hub.forms.duty(d), { kind: "small" }));
+    const blocker = () => form("Report a duty blocker", [
+      { name: "note", label: "What is blocking this duty?", type: "textarea", required: true }
+    ], async (v) => {
+      if (manager) await Hub.repository.update("duty_assignments", d.id, { status: "blocked", progress_note: v.note });
+      else {
+        await Hub.repository.call("update_my_duty_assignment_with_note", { p_assignment_id: d.id, p_status: "blocked", p_note: v.note });
+      }
+      Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status: "Blocked", note: v.note }));
+      toast("Duty blocker recorded");
+    });
+    const controls = [];
+    if (manager) {
+      controls.push(d.status !== "Completed"
+        ? button("Complete", () => saveStatus("Completed"), { kind: "small primary", disabled: invalid, title: blockedTitle })
+        : button("Reopen", () => saveStatus("Not started"), { kind: "small", disabled: invalid, title: blockedTitle }));
+      controls.push(button("Note", note, { kind: "small" }));
+      if (d.status === "In progress") controls.push(button("Report blocker", blocker, { kind: "small" }));
+      if (Hub.auth.isLeader()) controls.push(button("Edit", () => Hub.forms.duty(d), { kind: "small" }));
+    } else {
+      const next = ({ "Not started":["Accept","Accepted"], "Accepted":["Start","In progress"], "In progress":["Complete","Completed"], "Blocked":["Resume","In progress"] })[d.status];
+      if (next) controls.push(button(next[0], () => saveStatus(next[1]), { kind: "small primary" }));
+      if (d.status === "In progress") controls.push(button("Report blocker", blocker, { kind: "small" }));
+      controls.push(button("Note", note, { kind: "small" }));
+    }
+    return h("div", { class: "actions" }, controls);
   }
 
   const dutyTable = (duties) => table([

@@ -203,7 +203,7 @@ window.Hub = window.Hub || {};
         f.hint && h("span", { class: "muted small" }, f.hint), error);
     });
 
-    const el = h("form", { novalidate: true, onsubmit: (event) => {
+    const el = h("form", { novalidate: true, onsubmit: async (event) => {
       event.preventDefault();
       const values = {};
       const problems = {};
@@ -215,7 +215,19 @@ window.Hub = window.Hub || {};
         if (f.required && (v === "" || (Array.isArray(v) && !v.length))) problems[f.name] = "Fill in this field.";
         else if (f.type === "number" && v !== "" && (Number(v) < (f.min ?? -Infinity) || !Number.isInteger(Number(v)))) problems[f.name] = `Enter a whole number of at least ${f.min ?? 0}.`;
       });
-      const result = Object.keys(problems).length ? problems : onSave(values);
+      let result = Object.keys(problems).length ? problems : onSave(values);
+      if (result && typeof result.then === "function") {
+        const submit = el.querySelector('button[type="submit"]');
+        if (submit) { submit.disabled = true; submit.textContent = "Saving…"; }
+        try { result = await result; }
+        catch (error) {
+          console.error(error);
+          if (submit) { submit.disabled = false; submit.textContent = submitLabel; }
+          toast(error && error.message ? error.message : "The change could not be saved. Please try again.", "bad");
+          return;
+        }
+        if (submit) { submit.disabled = false; submit.textContent = submitLabel; }
+      }
       if (result && Object.keys(result).length) {
         Object.entries(result).forEach(([name, message]) => {
           if (!errors[name]) return toast(message, "bad");
@@ -242,7 +254,20 @@ window.Hub = window.Hub || {};
   function confirm(title, message, actionLabel, onYes, onCancel) {
     modal(title, [h("p", null, message), h("div", { class: "dialog-foot" },
       button(onCancel ? "Go back" : "Cancel", () => { closeModal(); if (onCancel) onCancel(); }),
-      button(actionLabel, () => { closeModal(); onYes(); Hub.app.refresh(); }, { kind: "danger" }))]);
+      button(actionLabel, async (event) => {
+        const control = event.currentTarget;
+        control.disabled = true;
+        try {
+          const result = onYes();
+          if (result && typeof result.then === "function") await result;
+          closeModal();
+          Hub.app.refresh();
+        } catch (error) {
+          console.error(error);
+          control.disabled = false;
+          toast(error && error.message ? error.message : "The action could not be completed. Please try again.", "bad");
+        }
+      }, { kind: "danger" }))]);
   }
 
   function toast(message, tone) {
@@ -337,7 +362,9 @@ window.Hub = window.Hub || {};
       if (session) return session.attendeeIds.slice();
       const ids = new Set((Hub.store.get("services", eventId) || {}).workerIds || []);
       Hub.store.where("dutyAssignments", (d) => d.serviceId === eventId && d.status !== "Cancelled")
-        .forEach((d) => [d.assigneeId, ...(d.collaboratorIds || [])].forEach((id) => id && ids.add(id)));
+        .forEach((d) => [d.assigneeId, d.backupAssigneeId, ...(d.collaboratorIds || [])].forEach((id) => id && ids.add(id)));
+      Hub.store.where("checklistItems", item => item.serviceId === eventId && item.status !== "Cancelled")
+        .forEach(item => item.assigneeId && ids.add(item.assigneeId));
       return [...ids];
     }
   };

@@ -39,7 +39,7 @@
       { name: "endTime", label: "Expected finish time", type: "time", value: s.endTime, required: true },
       !service && { name: "source", label: "Starting checklist (you can change it afterwards)", type: "select", options: sources, value: draft ? draft.source : sources[1] ? sources[1][0] : "", wide: true },
       { name: "notes", label: "Notes", type: "textarea", value: s.notes }
-    ], (v) => {
+    ], async (v) => {
       if (v.endTime <= v.startTime) return { endTime: "Finish time must be after the start time." };
       if (service && !Hub.store.get("services", service.id)) return { title: "This service no longer exists." };
       const entered = Object.assign({}, v);
@@ -50,23 +50,71 @@
       const planned = service ? Hub.store.where("checklistItems", (i) => i.serviceId === service.id) : plannedItems(source);
       const marking = ["Ready", "Completed"].includes(v.status) && (!service || v.status !== service.status);
       const warning = marking ? readinessWarning(planned, v.status) : null;
-      const apply = () => {
+      const apply = async () => {
         let saved;
+        const toDb = (value) => String(value || "").toLowerCase().replace(/ /g, "_");
         if (service) {
-          // Move checklist and open duty due dates with the service date
+          const patch = {
+            title: v.title, service_type: v.type, service_date: v.date,
+            start_time: v.startTime, end_time: v.endTime, venue: v.venue || null,
+            status: toDb(v.status), notes: v.notes || null
+          };
+          await Hub.repository.call("update_service_with_reschedule", {
+            p_service_id: service.id, p_title: v.title, p_service_type: v.type,
+            p_service_date: v.date, p_start_time: v.startTime, p_end_time: v.endTime,
+            p_venue: v.venue || null, p_status: toDb(v.status), p_notes: v.notes || null
+          });
+          Hub.store.where("attendanceSessions", session => session.serviceId === service.id).forEach(session => {
+            Hub.store.applyRemote("update", "attendanceSessions", Object.assign({}, session, {
+              title: v.title, date: v.date, startTime: v.startTime, endTime: v.endTime
+            }));
+          });
           if (v.date !== service.date) {
             const moved = Math.round((new Date(v.date + "T12:00") - new Date(service.date + "T12:00")) / 86400000);
-            Hub.store.where("checklistItems", (i) => i.serviceId === service.id).forEach((i) => Hub.store.update("checklistItems", i.id, { dueAt: v.date + i.dueAt.slice(10) }));
-            Hub.store.where("dutyAssignments", (d) => d.serviceId === service.id && !rules.isDone(d) && d.dueAt).forEach((d) => {
-              const day = new Date(d.dueAt.slice(0, 10) + "T12:00");
+            Hub.store.where("checklistItems", i => i.serviceId === service.id && i.dueAt).forEach(item => {
+              Hub.store.applyRemote("update", "checklistItems", Object.assign({}, item, { dueAt: v.date + item.dueAt.slice(10) }));
+            });
+            Hub.store.where("dutyAssignments", d => d.serviceId === service.id && !rules.isDone(d) && d.dueAt).forEach(duty => {
+              const day = new Date(duty.dueAt.slice(0, 10) + "T12:00");
               day.setDate(day.getDate() + moved);
-              Hub.store.update("dutyAssignments", d.id, { dueAt: day.toISOString().slice(0, 10) + d.dueAt.slice(10) });
+              Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, duty, { dueAt: day.toISOString().slice(0, 10) + duty.dueAt.slice(10) }));
             });
           }
-          saved = Hub.store.update("services", service.id, v);
+          saved = Hub.store.applyRemote("update", "services", Object.assign({}, service, v));
+          if (!saved) throw new Error("The service could not be refreshed after saving.");
         } else {
-          saved = Hub.store.insert("services", "svc", Object.assign({ workerIds: [], report: {} }, v));
-          if (source) Hub.checklists.copyInto(saved, source);
+          const template = source && Hub.store.get("checklistTemplates", source);
+          const sourceItems = !source ? [] : template
+            ? Object.entries(template.phases).flatMap(([phase, items]) => items.map(item => Object.assign({}, item, { phase })))
+            : Hub.store.where("checklistItems", item => item.serviceId === source);
+          const checklistPayload = sourceItems.map((item, index) => {
+            const [hh, mm] = v.startTime.split(":").map(Number);
+            const total = Math.min(1439, Math.max(0, hh * 60 + mm + (item.offsetMin || 0)));
+            const time = String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+            const dueAt = template ? v.date + "T" + time : v.date + String(item.dueAt || "").slice(10);
+            return {
+              template_item_id: template ? item.id : item.templateItemId || null,
+              title: item.title, description: item.description || null, phase: item.phase,
+              functional_area_id: item.functionalAreaId || null, assigned_to: null,
+              priority: toDb(item.priority || "Normal"), is_required: item.required !== false,
+              due_at: dueAt ? new Date(dueAt).toISOString() : null, sort_order: item.sortOrder || index
+            };
+          });
+          const remote = await Hub.repository.call("create_service_with_checklist", {
+            p_title: v.title, p_service_type: v.type, p_service_date: v.date,
+            p_start_time: v.startTime, p_end_time: v.endTime, p_venue: v.venue || null,
+            p_status: toDb(v.status), p_notes: v.notes || null, p_checklist_items: checklistPayload
+          });
+          saved = Hub.store.applyRemote("insert", "services", Object.assign({ workerIds: [], report: {} }, v, { id: remote.service.id }));
+          (remote.checklist_items || []).forEach(row => {
+            Hub.store.applyRemote("insert", "checklistItems", {
+              id: row.id, serviceId: saved.id, templateItemId: row.template_item_id, phase: row.phase,
+              title: row.title, description: row.description || "", functionalAreaId: row.functional_area_id,
+              assigneeId: row.assigned_to || "", priority: String(row.priority || "normal").replace(/_/g, " ").replace(/^./, x => x.toUpperCase()),
+              required: row.is_required, dueAt: row.due_at ? new Date(new Date(row.due_at).getTime() - new Date(row.due_at).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "",
+              status: "Not started", note: row.progress_note || "", completedAt: row.completed_at || null, completedBy: row.completed_by || null
+            });
+          });
         }
         Hub.store.log(me(), service ? "updated" : "created", "service", saved.id, `${service ? "Updated" : "Created"} service “${saved.title}”`);
         if (warning) Hub.store.log(me(), "override", "service", saved.id, `Override: marked “${saved.title}” ${saved.status} with ${warning.short}`);
@@ -77,7 +125,7 @@
         setTimeout(() => confirm(warning.title, warning.message, "Mark " + v.status, apply, () => Hub.forms.service(service, entered)), 0);
         return null;
       }
-      apply();
+      await apply();
       return null;
     }, "Save service");
   };
@@ -147,53 +195,21 @@
     const duties = Hub.store.where("dutyAssignments", (d) => d.serviceId === s.id);
     return [
       panel("Duties for this service", Hub.roster.table(duties), Hub.auth.isLeader() && button("Assign Duty", () => Hub.forms.duty(null, { serviceId: s.id }), { kind: "small primary" })),
-      Hub.auth.isHead() && panel("Other scheduled workers", [
-        h("p", null, (s.workerIds || []).map(names.user).join(", ") || "None added."),
-        button("Edit list", () => form("Scheduled workers", [{ name: "workerIds", label: "Scheduled for this service (in addition to duty owners)", type: "multi", options: staff.choices({}, s.workerIds), value: s.workerIds }],
-          (v) => {
-            if (v.workerIds.some((id) => !(s.workerIds || []).includes(id) && !staff.active(id))) return { workerIds: "Inactive or missing workers cannot be newly added." };
-            Hub.store.update("services", s.id, v); toast("Roster saved");
-          }), { kind: "small" })])
-    ];
-  }
 
-  function issues(s) {
-    const mine = (f) => Hub.auth.role !== "worker" || f.reportedBy === me() || f.assignedTo === me();
-    const linked = Hub.store.where("faultReports", (f) => mine(f) && (f.serviceId === s.id || f.reportedAt.slice(0, 10) === s.date));
-    const blocked = Hub.store.where("checklistItems", (i) => i.serviceId === s.id && i.status === "Blocked");
-    return [
-      panel("Blocked checks", list(blocked.map((i) => [h("div", { class: "main" }, link(i.title, `#/services/${s.id}/checklist/${i.phase}`), h("div", { class: "meta" }, i.note)), badge("Blocked")]), "Nothing is blocked.")),
-      panel("Faults for this service", Hub.faults.table(linked), button("Report Fault", () => Hub.forms.fault(null, { serviceId: s.id }), { kind: "small primary" }))
-    ];
-  }
-
-  function report(s) {
-    const r = s.report || {};
-    const edit = () => form("Post-service report", [
-      { name: "actionsTaken", label: "Actions taken", type: "textarea", value: r.actionsTaken },
-      { name: "mediaStatus", label: "Media / recording status", value: r.mediaStatus, hint: "Where applicable" },
-      { name: "recordingRef", label: "Recording storage reference or link", value: r.recordingRef, hint: "A reference only. Do not upload video." },
-      { name: "recommendations", label: "Recommendations", type: "textarea", value: r.recommendations },
-      { name: "author", label: "Report author", value: r.author || (Hub.auth.user || {}).fullName, required: true }
-    ], (v) => { Hub.store.update("services", s.id, { report: v }); Hub.store.log(me(), "updated", "report", s.id, `Updated the post-service report for “${s.title}”`); toast("Report saved"); });
-    return [
-      notice("Handle recordings responsibly, especially private pastoral moments, children and personal information.", "", "alert"),
-      panel("Post-service report", facts([["Actions taken", r.actionsTaken || ""], ["Media / recording", r.mediaStatus || ""], ["Storage reference", r.recordingRef || ""], ["Recommendations", r.recommendations || ""], ["Author", r.author || ""]]),
-        h("div", { class: "actions" }, Hub.auth.isLeader() && button("Edit report", edit, { kind: "small primary" }),
-          Hub.auth.canSee("reports") && link("Preview full service report", "#/reports/service/" + s.id, "small")))
     ];
   }
 
   function detail(s, tab, phase) {
-    const tabs = [["overview", "Overview"], ["roster", "Roster"], ["checklist", "Checklist"], ["requirements", "Technical requirements"], ["issues", "Issues"], ["report", "Post-service report"]];
+    const tabs = [["overview", "Overview"], ["roster", "Roster"], ["checklist", "Checklist"]];
+    if (!tabs.some(([key]) => key === tab)) tab = "overview";
     const body = {
-      overview: () => overview(s), roster: () => roster(s), checklist: () => Hub.checklists.view(s, phase),
-      requirements: () => Hub.requirements.panel(s.id), issues: () => issues(s), report: () => report(s)
+      overview: () => overview(s), roster: () => roster(s), checklist: () => Hub.checklists.view(s, phase)
     };
     return [
       h("p", { class: "no-print" }, link("Back to all services", "#/services")),
       pageHead(s.title, `${fmt.date(s.date)}, ${s.startTime} to ${s.endTime}`, [badge(s.status),
-        Hub.auth.isHead() && button("Edit service", () => Hub.forms.service(s), { kind: "primary" })]),
+        Hub.auth.isHead() && button("Edit service", () => Hub.forms.service(s), { kind: "primary" }),
+        Hub.auth.canSee("reports") && button("Submit report", () => Hub.forms.report({ title: s.title + " — Service readiness", type: "service_readiness", date: s.date, periodStart: s.date, periodEnd: s.date }), { kind: "small" })]),
       h("nav", { class: "tabs", "aria-label": "Service sections" }, tabs.map(([k, l]) => h("a", { href: `#/services/${s.id}/${k}`, "aria-current": k === tab ? "page" : null }, l))),
       (body[tab] || body.overview)()
     ];

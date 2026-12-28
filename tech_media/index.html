@@ -12,16 +12,21 @@
 <body>
   <a class="skip" href="#main" id="skip-link">Skip to content</a>
   <div id="app">
-    <p class="loading" role="status">Loading the demo records…</p>
+    <p class="loading" role="status">Checking secure sign-in…</p>
   </div>
   <div id="toasts" aria-live="polite"></div>
   <noscript><p class="loading">This app needs JavaScript. Turn it on and reload the page.</p></noscript>
 
   <!-- Plain scripts (no modules) so the app also runs when index.html is opened from disk.
        Order matters: data, services, shared UI, screens, then app. -->
-  <script src="assets/js/data/demo-data.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/services/supabase-config.js"></script>
+  <script src="assets/js/services/supabase-client.js"></script>
+  <script src="assets/js/services/supabase-auth.js"></script>
+  <script src="assets/js/services/supabase-repository.js"></script>
+  <script src="assets/js/services/supabase-normalizer.js"></script>
   <script src="assets/js/services/data-store.js"></script>
-  <script src="assets/js/services/demo-auth.js"></script>
+  <script src="assets/js/services/auth-adapter.js"></script>
   <script src="assets/js/modules/ui.js"></script>
   <script src="assets/js/modules/navigation.js"></script>
   <script src="assets/js/modules/dashboard.js"></script>

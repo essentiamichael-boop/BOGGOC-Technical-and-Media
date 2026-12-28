@@ -25,10 +25,7 @@
     const head = Hub.auth.isHead();
     return [
       head && button("Create Service", () => Hub.forms.service(), { kind: "primary", icon: "plus" }),
-      Hub.auth.isLeader() && button("Assign Duty", () => Hub.forms.duty(), { icon: "roster" }),
-      button("Report Fault", () => Hub.forms.fault(), { icon: "faults", kind: head ? "" : "primary" }),
-      head && button("Add Equipment", () => Hub.forms.equipment(), { icon: "equipment" }),
-      head && button("Create Announcement", () => Hub.forms.announcement(), { icon: "announcements" })
+      Hub.auth.isLeader() && button("Assign Duty", () => Hub.forms.duty(), { icon: "roster" })
     ];
   }
 
@@ -46,7 +43,7 @@
     const next = upcoming().find((s) => rules.scheduledIds(s.id).includes(auth.userId));
     const duties = next ? Hub.store.where("dutyAssignments", (d) => d.serviceId === next.id && auth.owns(d)) : [];
     return [
-      pageHead(greeting(), subtitle(), [button("Report a Fault", () => Hub.forms.fault(), { kind: "primary", icon: "faults" })]),
+      pageHead(greeting(), subtitle()),
       panel("Your next duty", next ? [h("h3", null, link(`${next.title}, ${fmt.date(next.date)} at ${next.startTime}`, "#/services/" + next.id + "/checklist/before")),
         list(duties.map((d) => [h("div", { class: "main" }, d.title, h("div", { class: "meta" }, d.instructions)), badge(d.status)]), "You are scheduled, with no specific duty yet.")]
         : empty("You are not scheduled for an upcoming service."), link("All my duties", "#/roster", "small")),
@@ -60,7 +57,7 @@
     const next = upcoming()[0];
     const nextItems = next ? items.filter((i) => i.serviceId === next.id) : [];
     return [
-      pageHead("Department summary", subtitle(), [link("View reports", "#/reports", "primary", "reports")]),
+      pageHead("Department summary", subtitle()),
       h("div", { class: "figures" },
         figure(upcoming().length, "Upcoming services", "Scheduled or in preparation"),
         figure(next ? statusCounts(nextItems).percent + "%" : "0%", "Next service readiness", next ? fmt.date(next.date) : "None scheduled"),
@@ -80,7 +77,7 @@
         const n = Hub.store.where("dutyAssignments", (d) => scopeArea(d) && rules.dutyReview(d).length).length + Hub.store.where("faultReports", (x) => rules.faultReview(x).length).length;
         return n ? notice(`${n} open assignment(s) need review because a worker is inactive or no longer authorised. Check the Duty Roster and Faults.`, "danger") : null;
       })(),
-      auth.role === "lead" && notice("Showing tasks for your functional areas: " + (auth.user ? auth.user.functionalAreaIds.map(names.area).join(", ") : "none") + ".", "info", "team"),
+      auth.role === "team_leader" && notice("Showing tasks for your functional areas: " + (auth.user ? auth.user.functionalAreaIds.map(names.area).join(", ") : "none") + ".", "info", "team"),
       filtered([
         { key: "from", label: "From date", type: "date" }, { key: "to", label: "To date", type: "date" },
         { key: "service", label: "Service", type: "select", options: options.services("All services") },
@@ -101,7 +98,8 @@
         const focusItems = focus ? items.filter((i) => i.serviceId === focus.id) : [];
         const counts = statusCounts(items);
         const scheduled = new Set(focus ? rules.scheduledIds(focus.id) : []);
-        const recorded = focus ? Hub.store.where("attendance", (a) => a.eventId === focus.id && a.status !== "Not Recorded").length : 0;
+        const sessionIds = focus ? Hub.store.where("attendanceSessions", session => session.serviceId === focus.id).map(session => session.id) : [];
+        const recorded = focus ? Hub.store.where("attendance", a => sessionIds.includes(a.eventId) && a.status !== "Not Recorded").length : 0;
         const chosen = f.service && Hub.store.get("services", f.service);
         const faultAreas = (x) => (Hub.store.get("users", x.assignedTo) || { functionalAreaIds: [] }).functionalAreaIds;
         const faults = Hub.store.where("faultReports", (x) => rules.isOpenFault(x) && (!f.area || faultAreas(x).includes(f.area)) &&
@@ -116,8 +114,8 @@
           h("div", { class: "figures" },
             figure(counts.percent + "%", "Checklist completion", `${counts.completed} of ${counts.applicable} applicable checks`),
             figure(done, "Tasks completed", `${outstanding.length} pending, ${overdue.length} overdue`),
-            figure(`${recorded} / ${scheduled.size}`, "Attendance recorded", "of workers scheduled", "#/attendance" + (focus ? "/" + focus.id : "")),
-            figure(faults.length, "Open faults", `${critical} critical`, "#/faults"),
+            figure(`${recorded} / ${scheduled.size}`, "Attendance recorded", "of workers scheduled"),
+            figure(faults.length, "Open faults", `${critical} critical`),
             figure(upcoming().filter((s) => ids.has(s.id)).length, "Upcoming services", next ? "Next: " + fmt.date(next.date) : "None scheduled", "#/services")),
           panel(focus ? `Readiness: ${focus.title}, ${fmt.date(focus.date)} at ${focus.startTime}` : "Service readiness",
             focus && focusItems.length ? [
@@ -130,7 +128,7 @@
           h("div", { class: "grid2" },
             panel(`Outstanding tasks (${outstanding.length})`, list(overdue.concat(outstanding.filter((t) => !rules.isOverdue(t))).slice(0, 8).map(taskRow), "No outstanding tasks."), link("Open roster", "#/roster", "small")),
             h("div", null,
-              panel(`Open maintenance issues (${faults.length})`, list(faults.slice(0, 5).map(faultRow), "No open faults."), link("All faults", "#/faults", "small")),
+              panel(`Open maintenance issues (${faults.length})`, list(faults.slice(0, 5).map(faultRow), "No open faults.")),
               panel("Upcoming services", list(upcoming().filter((s) => ids.has(s.id)).slice(0, 4).map(serviceRow), "Nothing upcoming.")))),
           h("div", { class: "grid2" },
             panel("Upcoming duty roster", list(roster.slice(0, 6).map((d) => [h("div", { class: "main" }, link(d.title, "#/services/" + d.serviceId + "/roster"), h("div", { class: "meta" }, `${fmt.date(Hub.store.get("services", d.serviceId).date)}, ${names.area(d.functionalAreaId)}`)), d.assigneeId ? h("span", null, names.user(d.assigneeId)) : badge("Unassigned")]), "No duties scheduled.")),
@@ -141,5 +139,5 @@
   }
 
   Hub.forms = {};
-  Hub.screens.dashboard = () => (Hub.auth.role === "worker" ? workerView() : Hub.auth.role === "viewer" ? viewerView() : leaderView());
+  Hub.screens.dashboard = () => (Hub.auth.role === "worker" ? workerView() : Hub.auth.role === "church_leadership" ? viewerView() : leaderView());
 })();
