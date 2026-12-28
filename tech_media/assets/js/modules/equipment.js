@@ -16,7 +16,7 @@
   };
   const reserved = id => {
     const issued = movements(id).filter(m => m.movementType === "Issue" && ["Pending", "Approved", "Completed"].includes(m.status)).reduce((n, m) => n + Number(m.quantity || 1), 0);
-    const returned = movements(id).filter(m => m.movementType === "Return" && ["Pending", "Approved", "Completed"].includes(m.status)).reduce((n, m) => n + Number(m.quantity || 1), 0);
+    const returned = movements(id).filter(m => m.movementType === "Return" && m.status === "Completed").reduce((n, m) => n + Number(m.quantity || 1), 0);
     return Math.max(0, issued - returned);
   };
   const manager = e => Hub.auth.isHead() || (!!e.functionalAreaId && Hub.auth.manages(e.functionalAreaId));
