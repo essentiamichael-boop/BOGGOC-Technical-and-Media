@@ -76,6 +76,7 @@ window.Hub = window.Hub || {};
     get remote() { return remoteMode; },
     get persistent() { return remoteMode || adapter.available; },
     applyRemote,
+    applyRemoteSettings(patch) { if (!remoteMode) throw new Error("Remote records are not loaded."); Object.assign(db.settings, patch); },
     get settings() { return db.settings; },
     all(collection) { return db[collection]; },
     get(collection, id) { return db[collection].find((r) => r.id === id) || null; },
