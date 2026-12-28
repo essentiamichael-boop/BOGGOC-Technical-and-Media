@@ -1,4 +1,4 @@
-const CACHE_NAME = "boggoc-hub-shell-v1";
+const CACHE_NAME = "boggoc-hub-shell-v2";
 const SHELL_URLS = [
   "./",
   "./index.html",
@@ -28,31 +28,20 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("./index.html"))
-    );
-    return;
-  }
-
+  // Always prefer the latest deployed app files. Use cache only when offline.
   event.respondWith(
-    caches.match(request).then(cached => {
-      const network = fetch(request).then(response => {
+    fetch(request)
+      .then(response => {
         if (response.ok && url.pathname.startsWith(self.registration.scope.replace(self.location.origin, ""))) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
         }
         return response;
-      });
-      return cached || network;
-    })
+      })
+      .catch(() => caches.match(request).then(cached => {
+        if (cached) return cached;
+        if (request.mode === "navigate") return caches.match("./index.html");
+        return Response.error();
+      }))
   );
 });
