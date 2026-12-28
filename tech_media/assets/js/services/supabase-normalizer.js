@@ -27,14 +27,14 @@
     const areas = arr(s, "functional_areas");
     const users = profiles.map(p => ({
       id: p.id, fullName: p.full_name, displayName: String(p.full_name || "").split(" ")[0],
-      email: "", phone: "", role: roleLabel(p.role), active: !!p.is_active,
+      email: "", phone: "", role: p.role, roleLabel: roleLabel(p.role), active: !!p.is_active,
       functionalAreaIds: userAreas(memberships, p.id), skills: userSkills(competencies, p.id),
       level: userSkills(competencies, p.id)[0] || "", availability: "", electricalAuthorised: false,
       notes: "", createdAt: ""
     }));
     if (currentProfile && !users.some(u => u.id === currentProfile.id)) {
       users.push({ id: currentProfile.id, fullName: currentProfile.fullName, displayName: String(currentProfile.fullName || "").split(" ")[0],
-        role: roleLabel(currentProfile.role), active: true, functionalAreaIds: userAreas(memberships, currentProfile.id), skills: userSkills(competencies, currentProfile.id),
+        role: currentProfile.role, roleLabel: roleLabel(currentProfile.role), active: true, functionalAreaIds: userAreas(memberships, currentProfile.id), skills: userSkills(competencies, currentProfile.id),
         email: "", phone: "", level: userSkills(competencies, currentProfile.id)[0] || "", availability: "", electricalAuthorised: false, notes: "", createdAt: "" });
     }
     const functionalAreas = areas.map(a => ({ id:a.id, name:a.name, description:a.description || "", active:!!a.is_active }));
