@@ -76,7 +76,7 @@
             }
           }
           const remote = await Hub.repository.update("services", service.id, patch);
-          saved = Hub.store.update("services", service.id, Object.assign({}, v, { status: v.status }));
+          saved = Hub.store.applyRemote("update", "services", Object.assign({}, service, v));
           if (!saved) throw new Error("The service could not be refreshed after saving.");
         } else {
           const remote = await Hub.repository.insert("services", {
@@ -84,7 +84,7 @@
             start_time: v.startTime, end_time: v.endTime, venue: v.venue || null,
             status: toDb(v.status), notes: v.notes || null
           });
-          saved = Hub.store.insert("services", "svc", Object.assign({ workerIds: [], report: {} }, v, { id: remote.id }));
+          saved = Hub.store.applyRemote("insert", "services", Object.assign({ workerIds: [], report: {} }, v, { id: remote.id }));
           if (source) {
             const rows = [];
             const template = Hub.store.get("checklistTemplates", source);
@@ -104,7 +104,7 @@
                 is_required: item.required !== false, due_at: dueAt, progress_note: null,
                 sort_order: item.sortOrder || 0
               });
-              Hub.store.insert("checklistItems", "item", {
+              Hub.store.applyRemote("insert", "checklistItems", {
                 id: row.id, serviceId: saved.id, templateItemId: row.template_item_id, phase: row.phase,
                 title: row.title, description: row.description || "", functionalAreaId: row.functional_area_id,
                 assigneeId: "", status: "Not started", priority: String(row.priority || "normal").replace(/_/g, " ").replace(/^./, x => x.toUpperCase()),
