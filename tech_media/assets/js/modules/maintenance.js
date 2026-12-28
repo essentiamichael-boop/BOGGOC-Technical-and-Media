@@ -130,7 +130,7 @@
           ["Resolved", fault.resolvedAt ? fmt.dateTime(fault.resolvedAt) : ""]
         ])),
         panel("Maintenance progress", fault.resolutionNotes || "No progress notes have been recorded.")
-      ))
+      )
     ];
   }
 
