@@ -19,17 +19,14 @@
       primary.map((k) => h("a", { href: "#/" + k, "aria-current": k === current ? "page" : null }, icon(k), SHORT[k])), more);
   }
 
-  function roleSwitcher() {
-    const auth = Hub.auth;
-    const roleSelect = select(Object.entries(auth.ROLES).map(([k, r]) => [k, r.label]), auth.role, { "aria-label": "Demo role", id: "demo-role" });
-    roleSelect.addEventListener("change", () => { auth.setRole(roleSelect.value); Hub.app.refresh(); });
-    const people = auth.role === "viewer" ? [] : auth.peopleFor(auth.role);
-    let person = null;
-    if (people.length > 1) {
-      person = select(people.map((p) => [p.id, p.fullName]), auth.userId, { "aria-label": "Preview as this demo person", id: "demo-person" });
-      person.addEventListener("change", () => { auth.setUser(person.value); Hub.app.refresh(); });
-    }
-    return h("div", { class: "role" }, h("b", null, "DEMO ROLE"), roleSelect, person);
+  function accountBar() {
+    const user = Hub.auth.user;
+    return h("div", { class: "role" },
+      h("span", { class: "demo-note" }, "Secure BOGGOC workspace"),
+      h("span", { class: "account-name" }, user ? user.fullName : "Signed in"),
+      h("button", { type: "button", class: "btn small", onclick: async () => {
+        try { await Hub.session.signOut(); } catch (error) { console.error(error); Hub.ui.toast(error.message || "Sign out failed", "bad"); }
+      } }, "Sign out"));
   }
 
   Hub.navigation = {
@@ -43,8 +40,7 @@
           h("nav", { class: "nav", "aria-label": "Main" }, items(current))),
         h("div", null,
           h("header", { class: "topbar" },
-            h("span", { class: "demo-note" }, "Demo data, saved in this browser only. Roles are a preview, not security."),
-            roleSwitcher()),
+            accountBar()),
           content),
         drawer, bottomBar(current, drawer));
     }
