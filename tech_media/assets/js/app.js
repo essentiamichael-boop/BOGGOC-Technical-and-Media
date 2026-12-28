@@ -8,7 +8,7 @@
   let bootPromise = null;
 
   function route() {
-    const [page = "dashboard", ...params] = location.hash.replace(/^#\\/?/, "").split("/").filter(Boolean);
+    const [page = "dashboard", ...params] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
     return { page, params };
   }
 
