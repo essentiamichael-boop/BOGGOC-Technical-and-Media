@@ -76,7 +76,7 @@
       recommendations:r.recommendations || "", status:statusLabel(r.status), submittedBy:r.submitted_by, reviewedBy:r.reviewed_by, reviewNotes:r.review_notes || "" }));
     const reads = arr(s,"announcement_reads");
     const announcements = arr(s,"announcements").map(a => ({ id:a.id, title:a.title, body:a.message, category:label(a.announcement_type),
-      authorId:a.created_by, createdAt:dateOnly(a.created_at), expiresAt:dateOnly(a.expires_at), pinned:a.priority === "high",
+      authorId:a.created_by, createdAt:dateOnly(a.created_at), expiresAt:dateOnly(a.expires_at), pinned:a.priority === "important", publishAt:a.publish_at || "", priority:a.priority,
       readBy:reads.filter(r => r.announcement_id === a.id).map(r => r.worker_id), status:a.status }));
     const registrations = arr(s,"training_registrations");
     const trainingSessions = arr(s,"training_programs").map(t => {
