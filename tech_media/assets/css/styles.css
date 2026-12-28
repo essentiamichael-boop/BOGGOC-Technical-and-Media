@@ -371,3 +371,9 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
 .profile-photo-fallback { display:flex; align-items:center; justify-content:center; font-size:2rem; font-weight:700; color:var(--green-900); }
 .profile-layout { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
 .profile-upload { max-width:100%; }
+
+
+/* Persistent phone shortcuts for profile and theme settings. */
+.mobile-tools { display:none; }
+.mobile-tools-name { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+.mobile-tools .btn { white-space:nowrap; }
