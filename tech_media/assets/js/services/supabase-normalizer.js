@@ -1,6 +1,5 @@
-/* Convert the authenticated Supabase snapshot into the legacy read model.
-   This module is deliberately read-only. Writes remain disabled until each
-   screen operation has a reviewed database mapping and server-side permission. */
+/* Convert the authenticated Supabase snapshot into the UI read model.
+   This module never writes. Screen mutations use the repository gateway and RLS/RPCs. */
 (function () {
   const hub = window.Hub = window.Hub || {};
   const arr = (s, key) => Array.isArray(s[key]) ? s[key] : [];
