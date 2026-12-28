@@ -8,6 +8,16 @@
   let tab = "notices";
   let category = "";
 
+  const dbType = (category) => ({
+    "General":"general", "Service Instructions":"instruction", "Training":"reminder",
+    "Equipment":"general", "Safety":"urgent", "Programme Coordination":"event"
+  })[category] || "general";
+  const categoryLabel = (type) => ({
+    general:"General", instruction:"Service Instructions", reminder:"Training",
+    urgent:"Safety", event:"Programme Coordination"
+  })[type] || "General";
+  const expiryIso = (date) => date ? new Date(date + "T23:59:59").toISOString() : null;
+
   Hub.forms.announcement = function (a) {
     if (!Hub.auth.isHead()) return toast("Only the Department Head can post announcements", "bad");
     const n = a || { category: "General" };
@@ -17,12 +27,35 @@
       { name: "category", label: "Category", type: "select", options: options.list(CATEGORIES), value: n.category },
       { name: "expiresAt", label: "Expiry date (optional)", type: "date", value: n.expiresAt },
       { name: "pinned", label: "Pin to the top", type: "checkbox", value: n.pinned }
-    ], (v) => {
-      if (v.expiresAt && !a && v.expiresAt < Hub.store.today()) return { expiresAt: "Choose today or a later date." };
-      const saved = a ? Hub.store.update("announcements", a.id, v) : Hub.store.insert("announcements", "ann", Object.assign({ authorId: me(), createdAt: Hub.store.today(), readBy: [] }, v));
-      Hub.store.log(me(), "posted", "announcement", saved.id, `${a ? "Edited" : "Posted"} “${saved.title}”`);
-      toast("Announcement saved");
-    }, "Save announcement");
+    ], async (v) => {
+      if (v.expiresAt && v.expiresAt < Hub.store.today()) return { expiresAt: "Choose today or a later date." };
+      const type = dbType(v.category);
+      const priority = v.pinned ? "important" : v.category === "Safety" ? "urgent" : "normal";
+      const expiresAt = expiryIso(v.expiresAt);
+      if (a) {
+        await Hub.repository.call("edit_announcement", {
+          p_announcement_id: a.id, p_title: v.title, p_message: v.body,
+          p_announcement_type: type, p_priority: priority, p_expires_at: expiresAt
+        });
+        if (a.status === "draft") await Hub.repository.call("publish_announcement", { p_announcement_id: a.id });
+        Hub.store.applyRemote("update", "announcements", Object.assign({}, a, {
+          title: v.title, body: v.body, category: v.category, expiresAt: v.expiresAt,
+          pinned: v.pinned, priority, status: "published"
+        }));
+      } else {
+        const id = await Hub.repository.call("create_announcement", {
+          p_title: v.title, p_message: v.body, p_announcement_type: type,
+          p_priority: priority, p_functional_area_id: null, p_expires_at: expiresAt
+        });
+        await Hub.repository.call("publish_announcement", { p_announcement_id: id });
+        Hub.store.applyRemote("insert", "announcements", {
+          id, title: v.title, body: v.body, category: v.category, authorId: me(),
+          createdAt: Hub.store.today(), expiresAt: v.expiresAt, pinned: v.pinned,
+          priority, publishAt: new Date().toISOString(), readBy: [], status: "published"
+        });
+      }
+      toast("Announcement published");
+    }, "Publish announcement");
   };
 
   function requirementForm(record, programmeId) {
@@ -62,7 +95,7 @@
     const head = Hub.auth.isHead();
     const filter = Hub.ui.select(options.list(CATEGORIES, "All categories"), category, { id: "cat-filter" });
     filter.addEventListener("change", () => { category = filter.value; Hub.app.refresh(); });
-    const items = Hub.store.where("announcements", (a) => (!category || a.category === category) && (head || !a.expiresAt || a.expiresAt >= today))
+    const items = Hub.store.where("announcements", (a) => (head || a.status === "published") && a.status !== "archived" && (!category || a.category === category) && (head || !a.expiresAt || a.expiresAt >= today))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt));
     return [
       h("div", { class: "filters" }, h("div", { class: "field" }, h("label", { for: "cat-filter" }, "Category"), filter)),
@@ -72,10 +105,27 @@
           h("p", { class: "meta" }, h("span", null, a.category), h("span", null, `${names.user(a.authorId)}, ${fmt.date(a.createdAt)}`), a.expiresAt && h("span", null, (a.expiresAt < today ? "Expired " : "Expires ") + fmt.date(a.expiresAt))),
           h("p", null, a.body),
           h("div", { class: "actions" },
-            button(read ? "Read (mark unread)" : "Mark as read", () => { Hub.store.update("announcements", a.id, { readBy: read ? a.readBy.filter((x) => x !== me()) : a.readBy.concat(me()) }); toast(read ? "Marked unread" : "Marked as read"); Hub.app.refresh(); }, { kind: "small" + (read ? "" : " primary"), icon: read ? "check" : null }),
-            head && button(a.pinned ? "Unpin" : "Pin", () => { Hub.store.update("announcements", a.id, { pinned: !a.pinned }); toast(a.pinned ? "Pinned" : "Unpinned"); Hub.app.refresh(); }, { kind: "small" }),
-            head && button("Edit", () => Hub.forms.announcement(a), { kind: "small" }),
-            head && button("Delete", () => confirm("Delete announcement", `Delete “${a.title}”?`, "Delete", () => Hub.store.remove("announcements", a.id)), { kind: "small danger" }))
+            button(read ? "Read" : "Mark as read", async () => {
+              await Hub.repository.call("mark_announcement_as_read", { p_announcement_id: a.id });
+              Hub.store.applyRemote("update", "announcements", Object.assign({}, a, { readBy: read ? a.readBy : a.readBy.concat(me()) }));
+              toast("Marked as read"); Hub.app.refresh();
+            }, { kind: "small" + (read ? "" : " primary"), icon: read ? "check" : null, disabled: read }),
+            head && a.status !== "archived" && button(a.pinned ? "Unpin" : "Pin", async () => {
+              const priority = a.pinned ? "normal" : "important";
+              await Hub.repository.call("edit_announcement", {
+                p_announcement_id: a.id, p_title: a.title, p_message: a.body,
+                p_announcement_type: dbType(a.category), p_priority: priority,
+                p_expires_at: expiryIso(a.expiresAt)
+              });
+              Hub.store.applyRemote("update", "announcements", Object.assign({}, a, { pinned: !a.pinned, priority }));
+              Hub.app.refresh();
+            }, { kind: "small" }),
+            head && a.status !== "archived" && button("Edit", () => Hub.forms.announcement(a), { kind: "small" }),
+            head && a.status !== "archived" && button("Archive", () => confirm("Archive announcement", `Archive “${a.title}”?`, "Archive", async () => {
+              await Hub.repository.call("archive_announcement", { p_announcement_id: a.id });
+              Hub.store.applyRemote("update", "announcements", Object.assign({}, a, { status: "archived" }));
+              toast("Announcement archived");
+            }), { kind: "small danger" }))
         ], a.pinned && badge("Pinned", "warn"));
       }) : empty("No announcements here.")
     ];
@@ -84,8 +134,7 @@
   Hub.screens.announcements = function () {
     return [
       pageHead("Announcements", "Departmental notices and programme coordination.", [Hub.auth.isHead() && button("Create Announcement", () => Hub.forms.announcement(), { kind: "primary", icon: "plus" })]),
-      h("div", { class: "tabs" }, [["notices", "Notice board"], ["requirements", "Technical requirements"]].map(([k, l]) => h("button", { type: "button", "aria-current": tab === k ? "page" : null, onclick: () => { tab = k; Hub.app.refresh(); } }, l))),
-      tab === "notices" ? notices() : requirementsPanel(),
+      notices(),
       h("p", { class: "small muted" }, "Email, SMS and push notifications: not connected in this prototype.")
     ];
   };
