@@ -30,7 +30,7 @@
       id: p.id, fullName: p.full_name, displayName: String(p.full_name || "").split(" ")[0],
       email: "", phone: "", role: p.role, roleLabel: roleLabel(p.role), active: !!p.is_active,
       functionalAreaIds: userAreas(memberships, p.id), skills: userSkills(competencies, p.id),
-      level: userSkills(competencies, p.id)[0] || "", availability: "", electricalAuthorised: userSkills(competencies, p.id).some(code => ["electrical_authorised", "electrical_authorized"].includes(String(code).toLowerCase())),
+      level: userSkills(competencies, p.id)[0] || "", availability: "", electricalAuthorised: userSkills(competencies, p.id).some(code => ["electrical_authorised", "electrical_authorized", "electrical_work"].includes(String(code).toLowerCase())),
       notes: "", createdAt: ""
     }));
     if (currentProfile && !users.some(u => u.id === currentProfile.id)) {
@@ -66,8 +66,8 @@
       issuedTo:m.assigned_to || "", issuedBy:m.requested_by || "", issuedAt:m.created_at || "", expectedReturnAt:"", returnedAt:m.completed_at || "",
       conditionOnReturn:"", status:m.status }));
     const faultReports = arr(s,"maintenance_requests").map(f => ({ id:f.id, title:f.fault_title, description:f.fault_description || "",
-      equipmentId:f.equipment_id || "", systemName:"", location:"", reportedBy:f.reported_by, reportedAt:f.created_at || "", dueAt:"",
-      priority:label(f.severity) || "Normal", impact:"", assignedTo:f.assigned_to || "", status:statusLabel(f.status), electrical:!!f.requires_electrical_authorisation,
+      equipmentId:f.equipment_id || "", systemName:f.system_name || "", location:f.location || "", reportedBy:f.reported_by, reportedAt:f.created_at || "", dueAt:dateOnly(f.due_at),
+      priority:({ low:"Low", medium:"Normal", high:"High", critical:"Critical" })[f.severity] || label(f.severity), impact:f.impact || "", assignedTo:f.assigned_to || "", status:statusLabel(f.status), electrical:!!f.requires_electrical_authorisation,
       resolutionNotes:f.repair_notes || "", resolvedAt:f.resolved_at || "", updates:[], updatedAt:f.created_at || "" }));
     const attendanceSessions = arr(s,"attendance_sessions").map(a => ({ id:a.id, serviceId:a.service_id || "", title:a.title, sessionType:a.session_type, functionalAreaId:a.functional_area_id || "", date:dateOnly(a.session_date), startTime:timeOnly(a.start_time), endTime:timeOnly(a.end_time), status:statusLabel(a.status) }));
     const attendance = arr(s,"attendance_records").map(a => ({ id:a.id, eventId:a.session_id, workerId:a.worker_id, status:label(a.attendance_status),
