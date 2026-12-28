@@ -377,3 +377,7 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
 .mobile-tools { display:none; }
 .mobile-tools-name { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
 .mobile-tools .btn { white-space:nowrap; }
+
+.team-person { display:flex; align-items:center; gap:.6rem; min-width:0; }
+.team-avatar { width:34px; height:34px; border-radius:50%; object-fit:cover; flex:none; border:1px solid var(--line); }
+.team-avatar-fallback { display:inline-flex; align-items:center; justify-content:center; background:var(--surface-alt); color:var(--ink); font-weight:700; }
