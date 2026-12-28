@@ -19,11 +19,18 @@
   <link rel="icon" href="assets/images/logo-placeholder.svg?v=nav-restore-eee5385" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/styles.css?v=nav-restore-eee5385">
   <link rel="stylesheet" href="assets/css/responsive.css?v=nav-restore-eee5385">
+  <style>
+    .app-splash { min-height:100vh; min-height:100dvh; display:grid; place-items:center; background:var(--paper,#f5f6f3); }
+    .app-splash img { width:84px; height:84px; object-fit:contain; animation:splash-arrive .9s ease-out both, splash-breathe 1.8s ease-in-out .9s infinite; }
+    @keyframes splash-arrive { from { opacity:0; transform:scale(.82); } to { opacity:1; transform:scale(1); } }
+    @keyframes splash-breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.045); } }
+    @media (prefers-reduced-motion:reduce) { .app-splash img { animation:none; } }
+  </style>
 </head>
 <body>
   <a class="skip" href="#main" id="skip-link">Skip to content</a>
   <div id="app">
-    <p class="loading" role="status">Checking secure sign-in…</p>
+    <div class="app-splash" role="status" aria-label="Loading BOGGOC Hub"><img src="assets/images/logo-placeholder.svg" alt="BOGCOC Hub"></div>
   </div>
   <div id="toasts" aria-live="polite"></div>
   <noscript><p class="loading">This app needs JavaScript. Turn it on and reload the page.</p></noscript>
@@ -53,7 +60,7 @@
   <script src="assets/js/modules/announcements.js?v=nav-restore-eee5385"></script>
   <script src="assets/js/modules/settings.js?v=nav-restore-eee5385"></script>
   <script src="assets/js/modules/profile.js?v=nav-restore-eee5385"></script>
-  <script src="assets/js/app.js?v=nav-restore-eee5385"></script>
+  <script src="assets/js/app.js?v=splash-20261228"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       window.addEventListener("load", () => {
