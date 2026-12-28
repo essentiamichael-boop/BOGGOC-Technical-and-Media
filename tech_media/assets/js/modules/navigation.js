@@ -24,8 +24,9 @@
     return h("details", { class: "account-menu" },
       h("summary", null, icon("team"), h("span", null, user ? user.fullName : "Account"), h("span", { class: "account-role" }, Hub.auth.ROLES[Hub.auth.role].label)),
       h("div", { class: "account-menu-panel" },
-        h("p", { class: "account-menu-name" }, user ? user.fullName : "Signed in"),
-        h("p", { class: "muted small" }, "Secure BOGGOC workspace"),
+        h("div", { class: "account-menu-identity" }, user && user.avatarUrl ? h("img", { class: "account-avatar", src: user.avatarUrl, alt: "" }) : h("span", { class: "account-avatar account-avatar-fallback", "aria-hidden": "true" }, user ? (user.displayName || "U").slice(0,1).toUpperCase() : "U"),
+          h("div", null, h("p", { class: "account-menu-name" }, user ? user.fullName : "Signed in"), h("p", { class: "muted small" }, "Secure BOGGOC workspace"))),
+        h("button", { type: "button", class: "btn small", onclick: () => Hub.app.go("#/profile") }, "My Profile"),
         h("button", { type: "button", class: "btn small theme-toggle", onclick: () => {
           Hub.theme.toggle();
           Hub.app.refresh();
