@@ -95,8 +95,7 @@
     ], async (v) => {
       if (manager) await Hub.repository.update("duty_assignments", d.id, { status: "blocked", progress_note: v.note });
       else {
-        await Hub.repository.call("update_my_duty_assignment", { p_assignment_id: d.id, p_status: "blocked" });
-        await Hub.repository.call("update_my_duty_assignment_note", { p_assignment_id: d.id, p_note: v.note });
+        await Hub.repository.call("update_my_duty_assignment_with_note", { p_assignment_id: d.id, p_status: "blocked", p_note: v.note });
       }
       Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status: "Blocked", note: v.note }));
       toast("Duty blocker recorded");
