@@ -309,3 +309,55 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
   }
   @keyframes hub-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 }
+
+
+/* User-selectable dark theme. All application surfaces use the shared colour tokens. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --green-900: #0c1712;
+  --green-700: #6eaa88;
+  --green-100: #20372b;
+  --amber-500: #e4b84f;
+  --amber-700: #f0cc78;
+  --amber-100: #3b321f;
+  --red-700: #ff8d83;
+  --red-100: #422725;
+  --grey-600: #b0bdb5;
+  --grey-300: #46564d;
+  --grey-100: #27332c;
+  --paper: #101a16;
+  --surface: #19251f;
+  --ink: #e8eee9;
+  --line: #34433a;
+  --on-dark: #f4f7f4;
+  --shadow: 0 8px 30px rgb(0 0 0 / .38);
+}
+:root[data-theme="dark"] body { color-scheme: dark; }
+:root[data-theme="dark"] a { color: #a6d6b9; }
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .bottom-nav,
+:root[data-theme="dark"] .drawer { background: #0b1510; }
+:root[data-theme="dark"] .nav a[aria-current=page],
+:root[data-theme="dark"] .bottom-nav [aria-current=page] {
+  background: #263a2e;
+  color: #f0f6f1;
+}
+:root[data-theme="dark"] .notice.info { background: #20372b; border-color: #56876a; }
+:root[data-theme="dark"] .calendar > .blank { background: #202c25; }
+:root[data-theme="dark"] .calendar a { background: #2b4735; color: #d5f0de; }
+:root[data-theme="dark"] .tick { color: #f4f7f4; }
+:root[data-theme="dark"] .dialog-head { background: var(--surface); }
+:root[data-theme="dark"] dialog { background: var(--surface); color: var(--ink); }
+:root[data-theme="dark"] .account-menu-panel { background: rgb(0 0 0 / .2); }
+:root[data-theme="dark"] .login-panel { background: var(--surface); }
+:root[data-theme="dark"] .btn.primary { color: #fff; }
+:root[data-theme="dark"] .btn.danger { color: #ffaaa2; border-color: #b85a52; }
+:root[data-theme="dark"] .badge.good { background: #203c2b; color: #a9dfba; }
+:root[data-theme="dark"] .badge.warn { background: #40351e; color: #f2d18a; }
+:root[data-theme="dark"] .badge.bad { background: #482724; color: #ffaaa2; }
+.theme-toggle { justify-self: stretch !important; }
+@media (prefers-reduced-motion: no-preference) {
+  body, .panel, .sidebar, .bottom-nav, .drawer, input, select, textarea {
+    transition: background-color .22s ease, color .22s ease, border-color .22s ease;
+  }
+}
