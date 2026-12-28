@@ -71,7 +71,7 @@
     const move = (status) => () => {
       if (!Hub.auth.canUpdateTask(d) || rules.dutyProblems(d).length) return toast(blockedTitle || "Your role cannot change this duty", "bad");
       const dbStatus = ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[status];
-      Hub.repository.update("duty_assignments", d.id, { status: dbStatus }).then(() => {
+      Hub.repository.update("duty_assignments", d.id, { status: dbStatus, completed_at: status === "Completed" ? new Date().toISOString() : null }).then(() => {
         Hub.store.update("dutyAssignments", d.id, { status });
         Hub.store.log(me(), "updated", "duty", d.id, `Marked “${d.title}” ${status}`);
       toast(`${d.title}: ${status}`);
