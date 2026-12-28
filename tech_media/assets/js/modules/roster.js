@@ -66,39 +66,56 @@
 
   function actions(d) {
     if (!Hub.auth.canUpdateTask(d)) return "View only";
+    const manager = Hub.auth.manages(d.functionalAreaId);
     const invalid = rules.dutyProblems(d).length > 0;
     const blockedTitle = invalid ? "Reassign first: someone on this duty is no longer eligible" : null;
-    const move = (status) => () => {
-      if (!Hub.auth.canUpdateTask(d) || rules.dutyProblems(d).length) return toast(blockedTitle || "Your role cannot change this duty", "bad");
-      const dbStatus = ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[status];
-      const saveStatus = Hub.auth.manages(d.functionalAreaId)
-        ? Hub.repository.update("duty_assignments", d.id, { status: dbStatus, completed_at: status === "Completed" ? new Date().toISOString() : null })
-        : Hub.repository.call("update_my_duty_assignment", { p_assignment_id: d.id, p_status: dbStatus });
-      saveStatus.then(() => {
-        Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status, completedAt: status === "Completed" ? new Date().toISOString() : null }));
-        Hub.store.log(me(), "updated", "duty", d.id, `Marked “${d.title}” ${status}`);
+    const saveStatus = async (status) => {
+      if (!Hub.auth.canUpdateTask(d) || (manager && invalid)) throw new Error(blockedTitle || "Your role cannot change this duty.");
+      const dbStatus = ({ "Not started":"assigned", "Accepted":"accepted", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[status];
+      if (manager) await Hub.repository.update("duty_assignments", d.id, { status: dbStatus, completed_at: status === "Completed" ? new Date().toISOString() : null });
+      else await Hub.repository.call("update_my_duty_assignment", { p_assignment_id: d.id, p_status: dbStatus });
+      Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status, completedAt: status === "Completed" ? new Date().toISOString() : null }));
+      Hub.store.log(me(), "updated", "duty", d.id, `Marked “${d.title}” ${status}`);
       toast(`${d.title}: ${status}`);
-        Hub.app.refresh();
-      }).catch(error => { console.error(error); toast(error.message || "Duty update failed", "bad"); });
+      Hub.app.refresh();
     };
     const note = () => form("Update duty", [
-      { name: "status", label: "Status", type: "select", options: options.list(invalid ? [...new Set([d.status, "Blocked"])] : STATUSES.filter((s) => s !== "Cancelled")), value: d.status },
-      { name: "note", label: "Note or blocker", type: "textarea", value: d.note }
+      { name: "note", label: "Note or blocker", type: "textarea", value: d.note, required: d.status === "In progress" }
     ], async (v) => {
-      if (v.status === "Blocked" && !v.note) return { note: "Say what is blocking this duty." };
-      if (invalid && v.status !== d.status && v.status !== "Blocked") return { status: blockedTitle };
-      const dbStatus = ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[v.status];
-      if (Hub.auth.manages(d.functionalAreaId)) await Hub.repository.update("duty_assignments", d.id, { status: dbStatus, progress_note: v.note || null });
-      else await Hub.repository.call("update_my_duty_assignment", { p_assignment_id: d.id, p_status: dbStatus });
-      Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, v));
-      Hub.store.log(me(), "updated", "duty", d.id, `Updated “${d.title}” (${v.status})`);
-      toast("Duty updated");
+      if (!manager) {
+        await Hub.repository.call("update_my_duty_assignment_note", { p_assignment_id: d.id, p_note: v.note || "" });
+      } else {
+        await Hub.repository.update("duty_assignments", d.id, { progress_note: v.note || null });
+      }
+      Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { note: v.note }));
+      toast("Duty note saved");
     });
-    return h("div", { class: "actions" },
-      d.status !== "Completed" ? button("Complete", move("Completed"), { kind: "small primary", disabled: invalid, title: blockedTitle })
-        : button("Reopen", move("Not started"), { kind: "small", disabled: invalid, title: blockedTitle }),
-      button("Note", note, { kind: "small" }),
-      Hub.auth.manages(d.functionalAreaId) && button("Edit", () => Hub.forms.duty(d), { kind: "small" }));
+    const blocker = () => form("Report a duty blocker", [
+      { name: "note", label: "What is blocking this duty?", type: "textarea", required: true }
+    ], async (v) => {
+      if (manager) await Hub.repository.update("duty_assignments", d.id, { status: "blocked", progress_note: v.note });
+      else {
+        await Hub.repository.call("update_my_duty_assignment", { p_assignment_id: d.id, p_status: "blocked" });
+        await Hub.repository.call("update_my_duty_assignment_note", { p_assignment_id: d.id, p_note: v.note });
+      }
+      Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status: "Blocked", note: v.note }));
+      toast("Duty blocker recorded");
+    });
+    const controls = [];
+    if (manager) {
+      controls.push(d.status !== "Completed"
+        ? button("Complete", () => saveStatus("Completed"), { kind: "small primary", disabled: invalid, title: blockedTitle })
+        : button("Reopen", () => saveStatus("Not started"), { kind: "small", disabled: invalid, title: blockedTitle }));
+      controls.push(button("Note", note, { kind: "small" }));
+      if (d.status === "In progress") controls.push(button("Report blocker", blocker, { kind: "small" }));
+      if (Hub.auth.isLeader()) controls.push(button("Edit", () => Hub.forms.duty(d), { kind: "small" }));
+    } else {
+      const next = ({ "Not started":["Accept","Accepted"], "Accepted":["Start","In progress"], "In progress":["Complete","Completed"], "Blocked":["Resume","In progress"] })[d.status];
+      if (next) controls.push(button(next[0], () => saveStatus(next[1]), { kind: "small primary" }));
+      if (d.status === "In progress") controls.push(button("Report blocker", blocker, { kind: "small" }));
+      controls.push(button("Note", note, { kind: "small" }));
+    }
+    return h("div", { class: "actions" }, controls);
   }
 
   const dutyTable = (duties) => table([
