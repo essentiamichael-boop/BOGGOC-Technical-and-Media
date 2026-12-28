@@ -144,7 +144,7 @@
   function programCard(program, worker) {
     const manager = canManage(program);
     const myRegistration = (program.registrations || []).find(r => r.workerId === me());
-    const future = program.startAt && program.startAt > Hub.store.now().slice(0, 16);
+    const future = program.date && program.date > Hub.store.today();
     const actions = [];
     if (manager && program.status === "Draft") {
       actions.push(button("Publish", action(async () => { await Hub.repository.call("publish_training_program", { p_program_id: program.id }); syncProgram(program, { status: "Published" }); toast("Training programme published"); Hub.app.refresh(); }), { kind: "small primary" }));
