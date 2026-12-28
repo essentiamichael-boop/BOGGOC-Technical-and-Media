@@ -46,7 +46,7 @@
       { name: "functionalAreaId", label: "Assigned functional area", type: "select", options: options.areas("Department-wide / unassigned"), value: e.functionalAreaId || "" },
       { name: "location", label: "Storage location", value: e.location },
       { name: "condition", label: "Condition", type: "select", options: options.list(CONDITIONS), value: e.condition },
-      { name: "operationalStatus", label: "Availability", type: "select", options: options.list(OPERATIONAL), value: e.operationalStatus },
+      { name: "operationalStatus", label: "Availability", type: "select", options: options.list(OPERATIONAL.filter(status => status !== "In Use")), value: e.operationalStatus },
       { name: "custodianId", label: "Custodian", type: "select", options: options.users("Unassigned"), value: e.custodianId || "" },
       { name: "acquiredAt", label: "Date acquired (optional)", type: "date", value: e.acquiredAt },
       { name: "lastInspectionAt", label: "Last inspection date", type: "date", value: e.lastInspectionAt },
@@ -56,6 +56,9 @@
       if (item && !Hub.store.get("equipment", item.id)) return { name: "This equipment record no longer exists." };
       if (v.custodianId && !staff.active(v.custodianId)) return { custodianId: "Choose an active worker." };
       if (item && v.quantity < reserved(item.id)) return { quantity: `${reserved(item.id)} units are currently reserved or issued. Record their return first.` };
+      if (item && reserved(item.id) > 0 && v.operationalStatus !== "In Use") return { operationalStatus: "Complete all outstanding returns before changing availability." };
+      if (item && reserved(item.id) === 0 && v.operationalStatus === "In Use") return { operationalStatus: "Use the issue workflow to place equipment in use." };
+      if (item && reserved(item.id) > 0 && v.functionalAreaId !== item.functionalAreaId) return { functionalAreaId: "Complete all outstanding returns before transferring this equipment to another area." };
       const payload = {
         name: v.name, category: v.category, asset_code: v.assetCode || null,
         brand: v.brand || null, model: v.model || null, serial_number: v.serialNumber || null,
