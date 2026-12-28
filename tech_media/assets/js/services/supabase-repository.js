@@ -1,0 +1,88 @@
+/* Supabase data gateway for BOGGOC Hub.
+   Read operations are explicit and bounded to the app's public schema.
+   Mutations use reviewed database RPCs; never use a service-role key here.
+   This gateway is intentionally not wired into the demo store until the
+   screen-to-schema mapping and async write paths are migrated and tested. */
+(function () {
+  const hub = window.Hub = window.Hub || {};
+  const TABLES = Object.freeze([
+    "profiles_directory",
+    "functional_areas",
+    "profile_functional_areas",
+    "profile_competencies",
+    "services",
+    "checklist_templates",
+    "checklist_template_items",
+    "service_checklist_items",
+    "duty_assignments",
+    "equipment",
+    "equipment_movements",
+    "maintenance_requests",
+    "attendance_sessions",
+    "attendance_records",
+    "department_reports",
+    "announcements",
+    "announcement_reads",
+    "training_programs",
+    "training_registrations",
+    "training_attendance",
+    "training_completions",
+    "department_settings"
+  ]);
+
+  const RPCS = Object.freeze([
+    "archive_announcement",
+    "create_announcement",
+    "create_training_program",
+    "edit_announcement",
+    "edit_training_program",
+    "mark_announcement_as_read",
+    "mark_training_attendance",
+    "mark_worker_attendance",
+    "publish_announcement",
+    "publish_training_program",
+    "record_training_completion",
+    "register_for_training",
+    "review_training_registration",
+    "update_department_setting",
+    "update_my_checklist_item",
+    "update_my_duty_assignment",
+    "update_my_maintenance_task"
+  ]);
+
+  function db() {
+    if (!hub.supabaseReady || !hub.supabase) {
+      throw new Error("Supabase is unavailable. Check the connection and reload.");
+    }
+    if (!hub.session || !hub.session.authenticated) {
+      throw new Error("Sign in before accessing department records.");
+    }
+    return hub.supabase;
+  }
+
+  async function readTable(name) {
+    if (!TABLES.includes(name)) throw new Error("This data source is not enabled.");
+    const { data, error } = await db().from(name).select("*");
+    if (error) throw error;
+    return data || [];
+  }
+
+  hub.repository = Object.freeze({
+    tables: TABLES,
+    rpcs: RPCS,
+    async loadSnapshot() {
+      // Fail as a unit: never render a partial snapshot as if it were complete.
+      const entries = await Promise.all(TABLES.map(async (name) => [name, await readTable(name)]));
+      return Object.freeze(Object.fromEntries(entries));
+    },
+    async read(name) {
+      return readTable(name);
+    },
+    async call(name, args) {
+      if (!RPCS.includes(name)) throw new Error("This operation is not enabled.");
+      const { data, error } = await db().rpc(name, args || {});
+      if (error) throw error;
+      return data;
+    }
+  });
+})();
