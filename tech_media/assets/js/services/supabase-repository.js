@@ -48,6 +48,7 @@
     "publish_training_program",
     "record_training_completion",
     "register_for_training",
+    "review_department_report",
     "review_training_registration",
     "update_department_setting",
     "update_my_checklist_item",
