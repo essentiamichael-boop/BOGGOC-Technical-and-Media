@@ -1,91 +1,169 @@
-/* Worker directory and profiles. No sensitive personal details are collected. */
+/* Existing Supabase profiles, approved area memberships and competencies. */
 (function () {
-  const { h, badge, button, link, fmt, names, options, panel, pageHead, list, table, filtered, matches, facts, form, confirm, toast, empty, notice, rules } = Hub.ui;
-  const state = { q: "", area: "", active: "", level: "" };
+  const { h, badge, button, link, fmt, names, options, panel, pageHead, list, table, filtered, facts, form, confirm, toast, empty, notice, rules } = Hub.ui;
+  const state = { q: "", area: "", active: "" };
+  const ROLE_OPTIONS = [
+    ["worker", "Department Worker"], ["team_leader", "Team Leader / Supervisor"],
+    ["department_head", "Department Head"], ["church_leadership", "Read-only Church Leadership"]
+  ];
+  const roleLabel = value => (ROLE_OPTIONS.find(x => x[0] === value) || ["", value])[1];
+  const dbRole = value => ROLE_OPTIONS.find(x => x[1] === value)?.[0] || "worker";
   const me = () => Hub.auth.userId;
+  const memberships = id => Hub.store.where("profile_functional_areas", row => row.profile_id === id && row.assignment_status === "approved");
+  const competencies = id => Hub.store.where("profile_competencies", row => row.profile_id === id && row.approval_status === "approved");
+  const flagged = () => Hub.store.where("dutyAssignments", d => rules.dutyReview(d).length).length + Hub.store.where("faultReports", f => rules.faultReview(f).length).length;
 
-  const flagged = () => Hub.store.where("dutyAssignments", (d) => rules.dutyReview(d).length).length + Hub.store.where("faultReports", (f) => rules.faultReview(f).length).length;
-  const warnIfMore = (before) => { if (flagged() > before) toast(`${flagged() - before} open assignment(s) now need review. Reassign or escalate them.`, "bad"); };
+  function updateLocalProfile(id, patch) {
+    const user = Hub.store.get("users", id);
+    if (!user) return;
+    Hub.store.applyRemote("update", "users", Object.assign({}, user, patch));
+  }
 
-  Hub.forms.worker = function (worker) {
-    if (!Hub.auth.isHead()) return toast("Only the Department Head can add or edit workers", "bad");
-    const w = worker || { role: "Department Worker", active: true, level: Hub.store.settings.levels[0], functionalAreaIds: [], skills: [] };
-    form(worker ? "Edit worker" : "Add worker", [
-      { name: "fullName", label: "Full name", value: w.fullName, required: true, hint: "Use fictional names in this demo." },
-      { name: "role", label: "Role", type: "select", options: options.list(["Department Head", "Team Leader / Supervisor", "Department Worker"]), value: w.role },
-      { name: "phone", label: "Phone (optional)", type: "tel", value: w.phone },
-      { name: "email", label: "Email (optional)", type: "email", value: w.email },
-      { name: "level", label: "Competence label", type: "select", options: options.list(Hub.store.settings.levels), value: w.level },
-      { name: "availability", label: "Availability notes", value: w.availability },
-      { name: "skills", label: "Skills (separate with commas)", value: (w.skills || []).join(", "), wide: true },
-      { name: "functionalAreaIds", label: "Functional areas", type: "multi", options: options.areas(), value: w.functionalAreaIds, required: true },
-      { name: "active", label: "Active", type: "checkbox", value: w.active },
-      { name: "electricalAuthorised", label: "Confirmed as competent and authorised for electrical work", type: "checkbox", value: w.electricalAuthorised, wide: true, hint: "Demo flag only. A live system must enforce this on the server." },
-      { name: "notes", label: "Notes (no health, identity or home details)", type: "textarea", value: w.notes }
-    ], (v) => {
-      if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return { email: "Enter an email like name@example.com." };
-      if (worker && worker.id === me() && !v.active) return { active: "You cannot deactivate the person you are previewing." };
-      if (worker && worker.id === me() && v.role !== worker.role) return { role: "You cannot change the role of the person you are previewing." };
+  function accessForm(worker) {
+    if (!Hub.auth.isHead() || worker.id === me()) return toast("You cannot change your own access from this screen.", "bad");
+    form("Manage account access", [
+      { name: "role", label: "Role", type: "select", options: ROLE_OPTIONS, value: dbRole(worker.role) },
+      { name: "active", label: "Account active", type: "checkbox", value: worker.active }
+    ], async v => {
       const before = flagged();
-      v.skills = v.skills.split(",").map((s) => s.trim()).filter(Boolean);
-      v.displayName = v.fullName.split(" ")[0];
-      const saved = worker ? Hub.store.update("users", worker.id, v) : Hub.store.insert("users", "user", Object.assign({ createdAt: Hub.store.today() }, v));
-      Hub.store.log(me(), "saved", "worker", saved.id, `${worker ? "Updated" : "Added"} worker ${saved.fullName}`);
-      toast("Worker saved");
-      warnIfMore(before);
-    }, "Save worker");
-  };
+      const remote = await Hub.repository.updateProfile(worker.id, { role: v.role, is_active: !!v.active });
+      updateLocalProfile(worker.id, { role: roleLabel(remote.role), active: remote.is_active });
+      if (flagged() > before) toast("Some assignments may need review after this access change.", "bad");
+      else toast("Account access updated");
+    }, "Save access");
+  }
 
-  function profile(w) {
-    const duties = Hub.store.where("dutyAssignments", (d) => d.assigneeId === w.id || d.backupAssigneeId === w.id || (d.collaboratorIds || []).includes(w.id));
-    const training = Hub.store.where("trainingSessions", (t) => t.attendeeIds.includes(w.id));
-    const attendance = Hub.store.where("attendance", (a) => a.workerId === w.id);
-    const own = w.id === me();
-    const setActive = () => {
-      if (!Hub.auth.isHead()) return toast("Only the Department Head can do this", "bad");
+  function areaForm(worker) {
+    const current = new Set(worker.functionalAreaIds || []);
+    const choices = options.areas("Choose functional area").filter(([id]) => id && !current.has(id));
+    if (!choices.length) return toast("This worker is already assigned to every active functional area.", "bad");
+    form("Assign functional area", [
+      { name: "areaId", label: "Functional area", type: "select", options: choices, required: true }
+    ], async v => {
+      const existing = Hub.store.where("profile_functional_areas", row => row.profile_id === worker.id && row.functional_area_id === v.areaId)[0];
+      const now = new Date().toISOString();
+      let remote;
+      if (existing) remote = await Hub.repository.update("profile_functional_areas", existing.id, {
+        assignment_status: "approved", assigned_by: me(), approved_by: me(), approved_at: now
+      });
+      else remote = await Hub.repository.insert("profile_functional_areas", {
+        profile_id: worker.id, functional_area_id: v.areaId, assignment_status: "approved",
+        assigned_by: me(), approved_by: me(), approved_at: now
+      });
+      Hub.store.applyRemote(existing ? "update" : "insert", "profile_functional_areas", remote);
+      updateLocalProfile(worker.id, { functionalAreaIds: (worker.functionalAreaIds || []).concat(v.areaId) });
+      toast("Functional area assigned");
+    }, "Assign area");
+  }
+
+  function removeArea(worker, membership) {
+    const areaName = names.area(membership.functional_area_id);
+    confirm("Remove functional area", `Remove ${worker.fullName} from ${areaName}? Existing records remain, but area-specific access and assignments may change.`, "Remove", async () => {
       const before = flagged();
-      Hub.store.update("users", w.id, { active: !w.active });
-      Hub.store.log(me(), "saved", "worker", w.id, `${w.active ? "Reactivated" : "Deactivated"} ${w.fullName}`);
-      toast(w.active ? "Worker reactivated" : "Worker deactivated");
-      warnIfMore(before);
-    };
+      await Hub.repository.remove("profile_functional_areas", membership.id);
+      Hub.store.applyRemote("delete", "profile_functional_areas", membership);
+      updateLocalProfile(worker.id, { functionalAreaIds: worker.functionalAreaIds.filter(id => id !== membership.functional_area_id) });
+      if (flagged() > before) toast("Some assignments now need review.", "bad");
+      else toast("Functional area removed");
+    });
+  }
+
+  function electricalCompetency(worker) {
+    const row = competencies(worker.id).find(c => c.competency_code === "electrical_work");
+    if (row) {
+      confirm("Revoke electrical competency", `Revoke approved electrical-work competency for ${worker.fullName}?`, "Revoke", async () => {
+        await Hub.repository.remove("profile_competencies", row.id);
+        Hub.store.applyRemote("delete", "profile_competencies", row);
+        updateLocalProfile(worker.id, {
+          skills: worker.skills.filter(code => code !== "electrical_work"),
+          electricalAuthorised: false
+        });
+        toast("Electrical competency revoked");
+      });
+      return;
+    }
+    confirm("Approve electrical competency", `Confirm that ${worker.fullName} has been assessed and authorised for electrical work?`, "Approve competency", async () => {
+      const remote = await Hub.repository.insert("profile_competencies", {
+        profile_id: worker.id, competency_code: "electrical_work",
+        approval_status: "approved", approved_by: me(), approved_at: new Date().toISOString(),
+        notes: "Approved by Department Head"
+      });
+      Hub.store.applyRemote("insert", "profile_competencies", remote);
+      updateLocalProfile(worker.id, {
+        skills: (worker.skills || []).concat("electrical_work"),
+        electricalAuthorised: true
+      });
+      toast("Electrical competency approved");
+    });
+  }
+
+  function profile(worker) {
+    const duties = Hub.store.where("dutyAssignments", d => d.assigneeId === worker.id || d.backupAssigneeId === worker.id || (d.collaboratorIds || []).includes(worker.id));
+    const training = Hub.store.where("trainingSessions", t => t.attendeeIds.includes(worker.id));
+    const attendance = Hub.store.where("attendance", a => a.workerId === worker.id);
+    const areas = memberships(worker.id);
+    const skills = competencies(worker.id);
     return [
-      Hub.auth.role !== "worker" && h("p", null, link("Back to the team", "#/team")),
-      pageHead(w.fullName, w.role + " (demo record)", [badge(w.active ? "Active" : "Inactive"),
-        Hub.auth.isHead() && button("Edit worker", () => Hub.forms.worker(w), { kind: "primary" }),
-        Hub.auth.isHead() && w.id !== me() && button(w.active ? "Deactivate" : "Reactivate", () => (w.active ? confirm("Deactivate worker", `Deactivate ${w.fullName}? Their history is kept.`, "Deactivate", setActive) : (setActive(), Hub.app.refresh())), { kind: w.active ? "danger" : "" })]),
+      h("p", null, link("Back to the team", "#/team")),
+      pageHead(worker.fullName, worker.role, [
+        badge(worker.active ? "Active" : "Inactive"),
+        button("Manage access", () => accessForm(worker), { kind: "primary" }),
+        button("Assign area", () => areaForm(worker), { kind: "small" }),
+        button(worker.electricalAuthorised ? "Revoke electrical competency" : "Approve electrical competency", () => electricalCompetency(worker), { kind: "small" })
+      ]),
+      notice("New accounts must first be invited in Supabase Authentication. Once they sign in and their profile is created, they will appear in this directory.", "info"),
       h("div", { class: "grid2" },
-        panel("Profile", facts([["Functional areas", w.functionalAreaIds.map(names.area).join(", ")], ["Competence", w.level], ["Skills", w.skills.join(", ")], ["Availability", w.availability],
-          ["Phone", w.phone], ["Email", w.email], ["Electrical work", w.electricalAuthorised ? "Authorised" : "Not authorised"], ["Date added", fmt.date(w.createdAt)], ["Notes", w.notes]])),
-        panel("Assigned duties", list(duties.map((d) => [h("div", { class: "main" }, d.title, h("div", { class: "meta" }, names.service(d.serviceId))), badge(d.status)]), "No duties assigned."))),
-      h("div", { class: "grid2" },
-        panel("Training history", list(training.map((t) => [h("div", { class: "main" }, link(t.title, "#/training"), h("div", { class: "meta" }, `${fmt.date(t.date)}. Practised: ${t.topics}`), t.outcomes[w.id] && h("p", { class: "note" }, t.outcomes[w.id])), badge(t.date <= Hub.store.today() ? "Completed" : "Planned")]), "No training recorded.")),
-        (Hub.auth.isLeader() || own) && panel("Attendance history", list(attendance.map((a) => [h("div", { class: "main" }, names.service(a.eventId) === "Department task" ? (Hub.store.get("trainingSessions", a.eventId) || {}).title : names.service(a.eventId)), badge(a.status)]), "No attendance recorded.")))
+        panel("Account", facts([
+          ["Role", worker.role], ["Status", worker.active ? "Active" : "Inactive"],
+          ["Functional areas", worker.functionalAreaIds.map(names.area).join(", ") || "None"],
+          ["Approved competencies", skills.map(s => s.competency_code).join(", ") || "None"],
+          ["Electrical work", worker.electricalAuthorised ? "Approved competency" : "Not approved"]
+        ])),
+        panel("Functional area access", list(areas.map(membership => [
+          h("div", { class: "main" }, h("strong", null, names.area(membership.functional_area_id)),
+            h("div", { class: "meta" }, "Approved " + (membership.approved_at ? fmt.date(membership.approved_at) : ""))),
+          button("Remove", () => removeArea(worker, membership), { kind: "small danger" })
+        ]), "No approved functional areas."))),
+      panel("Assigned duties", list(duties.map(d => [
+        h("div", { class: "main" }, link(d.title, d.serviceId ? "#/services/" + d.serviceId + "/roster" : "#/roster"),
+          h("div", { class: "meta" }, names.service(d.serviceId))),
+        badge(d.status)
+      ]), "No duties assigned.")),
+      panel("Training history", list(training.map(t => [
+        h("div", { class: "main" }, link(t.title, "#/training"), h("div", { class: "meta" }, fmt.date(t.date))),
+        badge(t.status)
+      ]), "No approved training registrations.")),
+      panel("Attendance history", list(attendance.map(a => {
+        const session = Hub.store.get("attendanceSessions", a.eventId);
+        return [h("div", { class: "main" }, session ? session.title : "Service attendance",
+          h("div", { class: "meta" }, session ? fmt.date(session.date) : fmt.dateTime(a.recordedAt))),
+          badge(a.status)];
+      }), "No attendance recorded."))
     ];
   }
 
   Hub.screens.team = function ([id]) {
-    if (Hub.auth.role === "worker") return Hub.auth.user ? profile(Hub.auth.user) : empty("No demo worker is available. Switch to the Department Head role and add one.");
+    if (!Hub.auth.isHead()) return empty("The team directory is restricted to the Department Head.");
     if (id) {
-      const w = Hub.store.get("users", id);
-      return w ? profile(w) : empty("That worker was not found.", link("Back to the team", "#/team", "primary"));
+      const worker = Hub.store.get("users", id);
+      return worker ? profile(worker) : empty("That profile was not found.", link("Back to the team", "#/team", "primary"));
     }
     return [
-      pageHead("Team", "Fictional demo workers. Replace them after the department assessment.",
-        [Hub.auth.isHead() && button("Add worker", () => Hub.forms.worker(), { kind: "primary", icon: "plus" })]),
+      pageHead("Team", "Manage existing accounts, role access, approved functional areas and competencies."),
+      notice("To add a new person, invite them through Supabase Authentication first. This screen does not create passwords or expose privileged authentication credentials.", "info"),
       filtered([
-        { key: "q", label: "Search name or skill" },
+        { key: "q", label: "Search name or competency" },
         { key: "area", label: "Functional area", type: "select", options: options.areas("All areas") },
-        { key: "active", label: "Status", type: "select", options: [["", "All"], ["yes", "Active"], ["no", "Inactive"]] },
-        { key: "level", label: "Competence", type: "select", options: options.list(Hub.store.settings.levels, "All levels") }
-      ], state, (f) => panel("Workers", table([
-        ["Name", (w) => link(w.fullName, "#/team/" + w.id)],
-        ["Role", (w) => w.role],
-        ["Areas", (w) => w.functionalAreaIds.map(names.area).join(", ")],
-        ["Skills", (w) => w.skills.join(", ")],
-        ["Competence", (w) => w.level],
-        ["Status", (w) => badge(w.active ? "Active" : "Inactive")]
-      ], Hub.store.where("users", (w) => matches(w.fullName + " " + w.skills.join(" "), f.q) && (!f.area || w.functionalAreaIds.includes(f.area)) && (!f.active || (f.active === "yes") === w.active) && (!f.level || w.level === f.level)), "No workers match these filters.")))
+        { key: "active", label: "Status", type: "select", options: [["", "All"], ["yes", "Active"], ["no", "Inactive"]] }
+      ], state, f => panel("Accounts", table([
+        ["Name", w => link(w.fullName, "#/team/" + w.id)],
+        ["Role", w => w.role],
+        ["Functional areas", w => w.functionalAreaIds.map(names.area).join(", ") || "None"],
+        ["Competencies", w => w.skills.join(", ") || "None"],
+        ["Status", w => badge(w.active ? "Active" : "Inactive")]
+      ], Hub.store.where("users", w => matches(w.fullName + " " + (w.skills || []).join(" "), f.q) &&
+        (!f.area || w.functionalAreaIds.includes(f.area)) && (!f.active || (f.active === "yes") === w.active)),
+      "No accounts match these filters.")))
     ];
   };
 })();
