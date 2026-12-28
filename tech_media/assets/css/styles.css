@@ -192,6 +192,8 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
   .account-name { white-space: normal; }
 }
 
+.notice[hidden] { display: none; }
+
 /* Restrained motion pass: quick feedback, no layout-changing effects. */
 @media (prefers-reduced-motion: no-preference) {
   .btn, .nav a, .nav button, .bottom-nav a, .bottom-nav button,
