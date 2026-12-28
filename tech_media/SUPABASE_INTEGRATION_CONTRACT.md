@@ -41,7 +41,7 @@ All IDs from Supabase are UUIDs. Keep UUIDs as IDs in the frontend; do not gener
 - `activityLog`: do not write a client-controlled audit trail and do not pretend it is authoritative. Use database-generated audit logging only if/when designed.
 - `reportNotes`: map to existing `department_reports` fields where appropriate; do not invent a second private store.
 - `technical requirements`: no matching table currently exists. Keep hidden/disabled in production until a separate schema and permission design is approved.
-- Template phase offsets: stored in the additive `checklist_template_items.offset_minutes` column and applied when service checklist items are created.
+- Template phase offsets: stored in the additive `checklist_template_items.offset_minutes` column and applied when service checklist items are created.\n- Equipment inventory/movements: additive quantity, custodian, expected-return, return-condition and related-issue fields support the approval and receipt workflow.\n- Maintenance reports: additive system, location, impact, due-date and updated-at fields preserve the original report and track assigned-worker progress.
 
 ## 3. Permission model
 
@@ -100,7 +100,7 @@ The branch `supabase-backend-integration` currently includes:
 - Live database operations for services, service checklist items, checklist templates and duty assignments.
 - Atomic RPCs for service creation with checklist rows, service date rescheduling and checklist template creation.
 - Worker task updates routed through active-account and assignment-checked RPCs.
-- The UI currently exposes only Dashboard, Service Operations, Checklists and Duty Roster. Other sections are intentionally unavailable until their screen writes are migrated.
+- The UI currently exposes Dashboard, Service Operations, Checklists, Duty Roster, Attendance, Training, Announcements, Equipment and Maintenance/Faults. Team, Reports and Settings remain unavailable until their screen writes are migrated.
 - The database has no critical security findings and no performance warnings at the last check. This does not replace real-account end-to-end testing.
 
 This branch is not deployed or merged. Do not enable production use until the remaining modules and role-based end-to-end tests are complete.
