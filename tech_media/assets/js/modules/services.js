@@ -199,44 +199,17 @@
     ];
   }
 
-  function issues(s) {
-    const mine = (f) => Hub.auth.role !== "worker" || f.reportedBy === me() || f.assignedTo === me();
-    const linked = Hub.store.where("faultReports", (f) => mine(f) && (f.serviceId === s.id || f.reportedAt.slice(0, 10) === s.date));
-    const blocked = Hub.store.where("checklistItems", (i) => i.serviceId === s.id && i.status === "Blocked");
-    return [
-      panel("Blocked checks", list(blocked.map((i) => [h("div", { class: "main" }, link(i.title, `#/services/${s.id}/checklist/${i.phase}`), h("div", { class: "meta" }, i.note)), badge("Blocked")]), "Nothing is blocked.")),
-      panel("Faults for this service", Hub.faults.table(linked), button("Report Fault", () => Hub.forms.fault(null, { serviceId: s.id }), { kind: "small primary" }))
-    ];
-  }
-
-  function report(s) {
-    const r = s.report || {};
-    const edit = () => form("Post-service report", [
-      { name: "actionsTaken", label: "Actions taken", type: "textarea", value: r.actionsTaken },
-      { name: "mediaStatus", label: "Media / recording status", value: r.mediaStatus, hint: "Where applicable" },
-      { name: "recordingRef", label: "Recording storage reference or link", value: r.recordingRef, hint: "A reference only. Do not upload video." },
-      { name: "recommendations", label: "Recommendations", type: "textarea", value: r.recommendations },
-      { name: "author", label: "Report author", value: r.author || (Hub.auth.user || {}).fullName, required: true }
-    ], (v) => { Hub.store.update("services", s.id, { report: v }); Hub.store.log(me(), "updated", "report", s.id, `Updated the post-service report for “${s.title}”`); toast("Report saved"); });
-    return [
-      notice("Handle recordings responsibly, especially private pastoral moments, children and personal information.", "", "alert"),
-      panel("Post-service report", facts([["Actions taken", r.actionsTaken || ""], ["Media / recording", r.mediaStatus || ""], ["Storage reference", r.recordingRef || ""], ["Recommendations", r.recommendations || ""], ["Author", r.author || ""]]),
-        h("div", { class: "actions" }, Hub.auth.isLeader() && button("Edit report", edit, { kind: "small primary" }),
-          Hub.auth.canSee("reports") && link("Submit a department report", "#/reports", "small")))
-    ];
-  }
-
   function detail(s, tab, phase) {
     const tabs = [["overview", "Overview"], ["roster", "Roster"], ["checklist", "Checklist"]];
     if (!tabs.some(([key]) => key === tab)) tab = "overview";
     const body = {
-      overview: () => overview(s), roster: () => roster(s), checklist: () => Hub.checklists.view(s, phase),
-      requirements: () => Hub.requirements.panel(s.id), issues: () => issues(s), report: () => report(s)
+      overview: () => overview(s), roster: () => roster(s), checklist: () => Hub.checklists.view(s, phase)
     };
     return [
       h("p", { class: "no-print" }, link("Back to all services", "#/services")),
       pageHead(s.title, `${fmt.date(s.date)}, ${s.startTime} to ${s.endTime}`, [badge(s.status),
-        Hub.auth.isHead() && button("Edit service", () => Hub.forms.service(s), { kind: "primary" })]),
+        Hub.auth.isHead() && button("Edit service", () => Hub.forms.service(s), { kind: "primary" }),
+        Hub.auth.canSee("reports") && button("Submit report", () => Hub.forms.report({ title: s.title + " — Service readiness", type: "service_readiness", date: s.date, periodStart: s.date, periodEnd: s.date }), { kind: "small" })]),
       h("nav", { class: "tabs", "aria-label": "Service sections" }, tabs.map(([k, l]) => h("a", { href: `#/services/${s.id}/${k}`, "aria-current": k === tab ? "page" : null }, l))),
       (body[tab] || body.overview)()
     ];
