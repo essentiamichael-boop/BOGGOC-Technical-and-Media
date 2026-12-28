@@ -32,6 +32,7 @@
 
   const RPCS = Object.freeze([
     "archive_announcement",
+    "assign_equipment_maintenance",
     "create_announcement",
     "create_training_program",
     "cancel_training_program",
