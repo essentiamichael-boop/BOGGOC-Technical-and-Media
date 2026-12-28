@@ -40,11 +40,20 @@
     build(current, content) {
       const settings = Hub.store.settings;
       const drawer = h("nav", { class: "drawer nav", id: "drawer", "aria-label": "All sections" }, items(current), accountBar());
+      const mobileTheme = h("button", { type: "button", class: "btn small mobile-theme-button", onclick: () => {
+        const next = Hub.theme.toggle();
+        mobileTheme.textContent = next === "dark" ? "Light mode" : "Dark mode";
+      } }, Hub.theme.current === "dark" ? "Light mode" : "Dark mode");
+      const mobileTools = h("header", { class: "mobile-tools", "aria-label": "Account shortcuts" },
+        h("span", { class: "mobile-tools-name" }, Hub.auth.user ? Hub.auth.user.fullName : "BOGCOC Hub"),
+        h("button", { type: "button", class: "btn small", onclick: () => Hub.app.go("#/profile") }, "My Profile"),
+        mobileTheme);
       return h("div", { class: "shell" },
         h("aside", { class: "sidebar" },
           h("div", { class: "brand" }, h("img", { src: "assets/images/logo-placeholder.svg", alt: "Logo placeholder" }),
             h("div", null, h("strong", null, "BOGGOC Hub"), h("span", null, settings.shortName))),
           h("nav", { class: "nav", "aria-label": "Main" }, items(current)), accountBar()),
+        mobileTools,
         content,
         drawer, bottomBar(current, drawer));
     }
