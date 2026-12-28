@@ -3,6 +3,7 @@
   const { h, badge, button, link, fmt, names, options, panel, pageHead, list, facts, form, confirm, toast, empty } = Hub.ui;
   const CATEGORIES = ["General", "Service Instructions", "Training", "Equipment", "Safety", "Programme Coordination"];
   const me = () => Hub.auth.userId;
+  const action = fn => async () => { try { await fn(); } catch (error) { console.error(error); toast(error.message || "Announcement action failed", "bad"); } };
   let tab = "notices";
   let category = "";
 
@@ -71,12 +72,12 @@
           h("p", { class: "meta" }, h("span", null, a.category), h("span", null, `${names.user(a.authorId)}, ${fmt.date(a.createdAt)}`), a.expiresAt && h("span", null, (a.expiresAt < today ? "Expired " : "Expires ") + fmt.date(a.expiresAt))),
           h("p", null, a.body),
           h("div", { class: "actions" },
-            button(read ? "Read" : "Mark as read", async () => {
+            button(read ? "Read" : "Mark as read", action(async () => {
               await Hub.repository.call("mark_announcement_as_read", { p_announcement_id: a.id });
               Hub.store.applyRemote("update", "announcements", Object.assign({}, a, { readBy: read ? a.readBy : a.readBy.concat(me()) }));
               toast("Marked as read"); Hub.app.refresh();
-            }, { kind: "small" + (read ? "" : " primary"), icon: read ? "check" : null, disabled: read }),
-            head && a.status !== "archived" && button(a.pinned ? "Unpin" : "Pin", async () => {
+            }), { kind: "small" + (read ? "" : " primary"), icon: read ? "check" : null, disabled: read }),
+            head && a.status !== "archived" && button(a.pinned ? "Unpin" : "Pin", action(async () => {
               const priority = a.pinned ? "normal" : "important";
               await Hub.repository.call("edit_announcement", {
                 p_announcement_id: a.id, p_title: a.title, p_message: a.body,
@@ -85,7 +86,7 @@
               });
               Hub.store.applyRemote("update", "announcements", Object.assign({}, a, { pinned: !a.pinned, priority }));
               Hub.app.refresh();
-            }, { kind: "small" }),
+            }), { kind: "small" }),
             head && a.status !== "archived" && button("Edit", () => Hub.forms.announcement(a), { kind: "small" }),
             head && a.status !== "archived" && button("Archive", () => confirm("Archive announcement", `Archive “${a.title}”?`, "Archive", async () => {
               await Hub.repository.call("archive_announcement", { p_announcement_id: a.id });
