@@ -17,6 +17,7 @@ window.Hub = window.Hub || {};
     get user() { return Hub.store && profile() ? Hub.store.get("users", profile().id) : null; },
     canSee(page) {
       const r = ROLES[role()];
+      if (page === "profile") return !!(Hub.session && Hub.session.authenticated);
       if (!(Hub.session && Hub.session.authenticated && r && r.pages.includes(page))) return false;
       const settings = Hub.store && Hub.store.settings;
       if (page === "announcements" && settings && settings.announcementsEnabled === false) return false;
