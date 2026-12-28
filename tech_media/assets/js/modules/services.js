@@ -66,7 +66,7 @@
             const duties = Hub.store.where("dutyAssignments", (d) => d.serviceId === service.id && !rules.isDone(d) && d.dueAt);
             for (const item of checklist) {
               const nextDue = v.date + item.dueAt.slice(10);
-              await Hub.repository.update("service_checklist_items", item.id, { due_at: nextDue });
+              await Hub.repository.update("service_checklist_items", item.id, { due_at: new Date(nextDue).toISOString() });
               Hub.store.applyRemote("update", "checklistItems", Object.assign({}, item, { dueAt: nextDue }));
             }
             for (const duty of duties) {
@@ -103,7 +103,7 @@
                 title: item.title, description: item.description || null, phase: item.phase,
                 functional_area_id: item.functionalAreaId || null, assigned_to: null,
                 status: "not_started", priority: toDb(item.priority || "Normal"),
-                is_required: item.required !== false, due_at: dueAt, progress_note: null,
+                is_required: item.required !== false, due_at: dueAt ? new Date(dueAt).toISOString() : null, progress_note: null,
                 sort_order: item.sortOrder || 0
               });
               Hub.store.applyRemote("insert", "checklistItems", {
