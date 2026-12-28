@@ -30,6 +30,10 @@
   function login(errorMessage, infoMessage, initialMode) {
     let mode = initialMode || "signin";
     const card = h("section", { class: "panel login-panel" });
+    const themeSwitch = button(Hub.theme.current === "dark" ? "Switch to light mode" : "Switch to dark mode", () => {
+      const next = Hub.theme.toggle();
+      themeSwitch.textContent = next === "dark" ? "Switch to light mode" : "Switch to dark mode";
+    }, { kind: "small theme-login-toggle" });
     const email = h("input", { type: "email", name: "email", autocomplete: "email", required: true, placeholder: "name@example.com" });
     const password = h("input", { type: "password", name: "password", autocomplete: mode === "signup" ? "new-password" : "current-password", required: true, placeholder: "At least 8 characters" });
     const name = h("input", { type: "text", name: "full_name", autocomplete: "name", maxlength: "100", required: true, placeholder: "Your full name" });
@@ -89,6 +93,7 @@
     card.append(
       h("div", { class: "brand" }, h("img", { src: "assets/images/logo-placeholder.svg", alt: "BOGCOC logo" }),
         h("div", null, h("strong", null, "BOGCOC Hub"), h("span", null, "Technical, Media & Electrical Services"))),
+      themeSwitch,
       h("h1", { class: "login-title" }, "Sign in"),
       h("p", { class: "muted login-description" }, "Use your approved BOGGOC Hub account. New staff can register below."),
       form, switcher
