@@ -98,7 +98,7 @@
         };
       });
       return {
-        id:t.id, title:t.title, date:dateOnly(t.start_date), startAt:localDateTime(t.start_date),
+        id:t.id, title:t.title, date:localDateTime(t.start_date).slice(0, 10), startAt:localDateTime(t.start_date),
         endAt:localDateTime(t.end_date), facilitator:t.trainer_name || "", topics:t.description || "",
         trainingType:t.training_type, functionalAreaId:t.functional_area_id || "",
         functionalAreaIds:t.functional_area_id ? [t.functional_area_id] : [],
