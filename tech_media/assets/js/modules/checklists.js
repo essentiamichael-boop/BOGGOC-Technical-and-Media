@@ -23,7 +23,7 @@
         title: item.title, description: item.description || null, phase: item.phase,
         functional_area_id: item.functionalAreaId || null, assigned_to: assigneeId || null,
         status: "not_started", priority: String(item.priority || "Normal").toLowerCase(),
-        is_required: item.required !== false, due_at: dueAt, progress_note: null, sort_order: item.sortOrder || 0
+        is_required: item.required !== false, due_at: dueAt ? new Date(dueAt).toISOString() : null, progress_note: null, sort_order: item.sortOrder || 0
       });
       Hub.store.applyRemote("insert", "checklistItems", {
         id: remote.id, serviceId: service.id, templateItemId: remote.template_item_id, phase: remote.phase,
@@ -90,7 +90,7 @@
         service_id: service.id, template_item_id: item ? item.templateItemId || null : null,
         title: v.title, description: v.description || null, phase: v.phase,
         functional_area_id: v.functionalAreaId || null, assigned_to: v.assigneeId || null,
-        due_at: v.dueAt || null, priority: String(v.priority || "Normal").toLowerCase(),
+        due_at: v.dueAt ? new Date(v.dueAt).toISOString() : null, priority: String(v.priority || "Normal").toLowerCase(),
         is_required: !!v.required, progress_note: v.note || null
       };
       const remote = item
