@@ -127,8 +127,7 @@
       if (manager && registration.status === "approved" && ["Published", "Completed"].includes(program.status)) {
         actions.push(button("Attendance", () => attendanceForm(program, registration), { kind: "small" }));
       }
-      if (manager && program.status === "Completed" && registration.status === "approved" &&
-          ["Present", "Late"].includes(registration.attendanceStatus)) {
+      if (manager && program.status === "Completed" && registration.status === "approved") {
         actions.push(button("Outcome", () => completionForm(program, registration), { kind: "small" }));
       }
       return h("div", { class: "list-row" },
