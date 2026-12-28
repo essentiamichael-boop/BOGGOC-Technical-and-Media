@@ -64,6 +64,11 @@
             p_service_date: v.date, p_start_time: v.startTime, p_end_time: v.endTime,
             p_venue: v.venue || null, p_status: toDb(v.status), p_notes: v.notes || null
           });
+          Hub.store.where("attendanceSessions", session => session.serviceId === service.id).forEach(session => {
+            Hub.store.applyRemote("update", "attendanceSessions", Object.assign({}, session, {
+              title: v.title, date: v.date, startTime: v.startTime, endTime: v.endTime
+            }));
+          });
           if (v.date !== service.date) {
             const moved = Math.round((new Date(v.date + "T12:00") - new Date(service.date + "T12:00")) / 86400000);
             Hub.store.where("checklistItems", i => i.serviceId === service.id && i.dueAt).forEach(item => {
