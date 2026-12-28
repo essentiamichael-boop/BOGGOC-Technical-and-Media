@@ -59,6 +59,7 @@
       if (item && reserved(item.id) > 0 && v.operationalStatus !== "In Use") return { operationalStatus: "Complete all outstanding returns before changing availability." };
       if (item && reserved(item.id) === 0 && v.operationalStatus === "In Use") return { operationalStatus: "Use the issue workflow to place equipment in use." };
       if (item && reserved(item.id) > 0 && v.functionalAreaId !== item.functionalAreaId) return { functionalAreaId: "Complete all outstanding returns before transferring this equipment to another area." };
+      if (item && reserved(item.id) > 0 && v.custodianId !== item.custodianId) return { custodianId: "Record the equipment return before changing its custodian." };
       const payload = {
         name: v.name, category: v.category, asset_code: v.assetCode || null,
         brand: v.brand || null, model: v.model || null, serial_number: v.serialNumber || null,
