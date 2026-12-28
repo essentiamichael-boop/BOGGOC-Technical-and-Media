@@ -1,68 +1,191 @@
-/* Training sessions, outcomes, competence and backup coverage. */
+/* Training programs and registrations backed by Supabase RPCs. */
 (function () {
-  const { h, badge, button, link, fmt, names, options, panel, pageHead, list, table, facts, form, toast, empty, staff } = Hub.ui;
+  const { h, badge, button, fmt, names, options, panel, pageHead, list, facts, form, confirm, toast, empty } = Hub.ui;
+  const TRAINING_TYPES = [["technical", "Technical"], ["media", "Media"], ["electrical", "Electrical"], ["safety", "Safety"], ["general", "General"]];
+  const ATTENDANCE = [["present", "Present"], ["late", "Late"], ["absent", "Absent"], ["excused", "Excused"]];
   const me = () => Hub.auth.userId;
+  const canManage = (program) => Hub.auth.isHead() || (!!program.functionalAreaId && Hub.auth.manages(program.functionalAreaId));
+  const dateTimeIso = (value) => value ? new Date(value).toISOString() : null;
 
-  // A Team Leader records observations only for people and sessions in their own areas
-  const canObserve = (t) => Hub.auth.isHead() || (Hub.auth.role === "lead" && t.functionalAreaIds.some((a) => Hub.auth.manages(a)));
-  const observable = (id) => Hub.auth.isHead() || (Hub.store.get("users", id) || { functionalAreaIds: [] }).functionalAreaIds.some((a) => Hub.auth.manages(a));
-
-  function editSession(t) {
-    if (!Hub.auth.isHead()) return toast("Only the Department Head can edit sessions", "bad");
-    const s = t || { date: Hub.store.today(), functionalAreaIds: [], attendeeIds: [] };
-    form(t ? "Edit training session" : "Create training session", [
-      { name: "title", label: "Title", value: s.title, required: true, wide: true },
-      { name: "date", label: "Date", type: "date", value: s.date, required: true },
-      { name: "facilitator", label: "Facilitator", value: s.facilitator, required: true },
-      { name: "topics", label: "Topics", type: "textarea", value: s.topics, required: true },
-      { name: "functionalAreaIds", label: "Target functional areas", type: "multi", options: options.areas(), value: s.functionalAreaIds },
-      { name: "attendeeIds", label: "Attendees", type: "multi", options: staff.choices({}, s.attendeeIds), value: s.attendeeIds, required: true },
-      { name: "followUp", label: "Training need or follow-up action", type: "textarea", value: s.followUp },
-      { name: "notes", label: "Notes", type: "textarea", value: s.notes }
-    ], (v) => {
-      if (v.attendeeIds.some((id) => !s.attendeeIds.includes(id) && !staff.active(id))) return { attendeeIds: "Inactive or missing workers cannot be newly added." };
-      const saved = t ? Hub.store.update("trainingSessions", t.id, v) : Hub.store.insert("trainingSessions", "train", Object.assign({ outcomes: {} }, v));
-      Hub.store.log(me(), "saved", "training", saved.id, `${t ? "Updated" : "Created"} training “${saved.title}”`);
-      toast("Training saved");
-    }, "Save session");
+  function syncProgram(program, patch) {
+    Hub.store.applyRemote("update", "trainingSessions", Object.assign({}, program, patch));
   }
 
-  function outcomes(t) {
-    if (!canObserve(t)) return toast("This session is outside your functional areas", "bad");
-    form("Skill observations", t.attendeeIds.filter(observable).map((id) => ({ name: id, label: names.user(id), type: "textarea", value: t.outcomes[id] })),
-      (v) => { Hub.store.update("trainingSessions", t.id, { outcomes: Object.assign({}, t.outcomes, v) }); toast("Observations saved"); });
+  function editProgram(program) {
+    if (program && !canManage(program)) return toast("You cannot manage this training programme", "bad");
+    const creating = !program;
+    const areas = options.areas(creating && !Hub.auth.isHead() ? "" : "Department-wide training")
+      .filter(([id]) => Hub.auth.isHead() || Hub.auth.manages(id));
+    const p = program || { trainingType: "general", functionalAreaId: Hub.auth.isHead() ? "" : (areas[0] || [""])[0], startAt: "", endAt: "" };
+    form(creating ? "Create training programme" : "Edit training programme", [
+      { name: "title", label: "Title", value: p.title, required: true, wide: true },
+      { name: "topics", label: "Description / topics", type: "textarea", value: p.topics, required: true },
+      { name: "trainingType", label: "Training type", type: "select", options: TRAINING_TYPES, value: p.trainingType || "general" },
+      creating && { name: "functionalAreaId", label: "Functional area", type: "select", options: areas, value: p.functionalAreaId, required: !Hub.auth.isHead() },
+      { name: "facilitator", label: "Trainer / facilitator", value: p.facilitator, required: true },
+      { name: "location", label: "Training location", value: p.location },
+      { name: "startAt", label: "Start date and time", type: "datetime-local", value: p.startAt, required: true },
+      { name: "endAt", label: "End date and time", type: "datetime-local", value: p.endAt, required: true },
+      { name: "capacity", label: "Capacity (optional)", type: "number", min: 1, value: p.capacity || "" }
+    ], async (v) => {
+      if (v.endAt && v.startAt && v.endAt < v.startAt) return { endAt: "The end must be after the start." };
+      if (creating && !Hub.auth.isHead() && !v.functionalAreaId) return { functionalAreaId: "Choose a functional area you manage." };
+      if (creating && v.functionalAreaId && !Hub.auth.manages(v.functionalAreaId)) return { functionalAreaId: "Choose an area you manage." };
+      const payload = {
+        p_title: v.title, p_description: v.topics, p_training_type: v.trainingType,
+        p_trainer_name: v.facilitator, p_training_location: v.location || null,
+        p_start_date: dateTimeIso(v.startAt), p_end_date: dateTimeIso(v.endAt),
+        p_capacity: v.capacity ? Number(v.capacity) : null
+      };
+      if (creating) {
+        const id = await Hub.repository.call("create_training_program", Object.assign({}, payload, { p_functional_area_id: v.functionalAreaId || null }));
+        await Hub.repository.call("publish_training_program", { p_program_id: id });
+        Hub.store.applyRemote("insert", "trainingSessions", {
+          id, title: v.title, topics: v.topics, trainingType: v.trainingType,
+          functionalAreaId: v.functionalAreaId || "", functionalAreaIds: v.functionalAreaId ? [v.functionalAreaId] : [],
+          facilitator: v.facilitator, location: v.location || "", startAt: v.startAt, endAt: v.endAt,
+          date: v.startAt.slice(0, 10), capacity: v.capacity ? Number(v.capacity) : null,
+          status: "Published", attendeeIds: [], registrations: []
+        });
+      } else {
+        await Hub.repository.call("edit_training_program", Object.assign({}, payload, { p_program_id: program.id }));
+        syncProgram(program, {
+          title: v.title, topics: v.topics, trainingType: v.trainingType,
+          facilitator: v.facilitator, location: v.location || "",
+          startAt: v.startAt, endAt: v.endAt, date: v.startAt.slice(0, 10),
+          capacity: v.capacity ? Number(v.capacity) : null
+        });
+      }
+      toast(creating ? "Training programme published" : "Training programme updated");
+    }, creating ? "Create and publish" : "Save changes");
   }
 
-  const setLevel = (w) => form("Competence label for " + w.fullName, [{ name: "level", label: "Competence", type: "select", options: options.list(Hub.store.settings.levels), value: w.level }],
-    (v) => { Hub.store.update("users", w.id, v); Hub.store.log(me(), "saved", "worker", w.id, `Set ${w.fullName} to ${v.level}`); toast("Competence saved"); });
+  async function register(program) {
+    const id = await Hub.repository.call("register_for_training", { p_program_id: program.id });
+    const registration = { id, workerId: me(), status: "pending", registeredAt: new Date().toISOString(),
+      reviewedBy: "", reviewedAt: "", notes: "", attendanceStatus: "", attendanceNotes: "",
+      completionStatus: "", certificateReference: "", completionNotes: "" };
+    syncProgram(program, { registrations: (program.registrations || []).concat(registration) });
+    toast("Registration submitted for approval");
+  }
+
+  async function review(program, registration, decision) {
+    await Hub.repository.call("review_training_registration", {
+      p_registration_id: registration.id, p_decision: decision, p_notes: null
+    });
+    const registrations = (program.registrations || []).map(r => r.id === registration.id
+      ? Object.assign({}, r, { status: decision, reviewedBy: me(), reviewedAt: new Date().toISOString() }) : r);
+    syncProgram(program, { registrations, attendeeIds: registrations.filter(r => r.status === "approved").map(r => r.workerId) });
+    toast(decision === "approved" ? "Registration approved" : "Registration declined");
+  }
+
+  function attendanceForm(program, registration) {
+    form("Record training attendance", [
+      { name: "status", label: "Attendance", type: "select", options: ATTENDANCE, value: registration.attendanceStatus ? registration.attendanceStatus.toLowerCase() : "present" },
+      { name: "notes", label: "Note (optional)", type: "textarea", value: registration.attendanceNotes }
+    ], async (v) => {
+      await Hub.repository.call("mark_training_attendance", {
+        p_registration_id: registration.id, p_attendance_status: v.status, p_notes: v.notes || null
+      });
+      const registrations = (program.registrations || []).map(r => r.id === registration.id
+        ? Object.assign({}, r, { attendanceStatus: v.status[0].toUpperCase() + v.status.slice(1), attendanceNotes: v.notes || "" }) : r);
+      syncProgram(program, { registrations });
+      toast("Attendance recorded");
+    });
+  }
+
+  function completionForm(program, registration) {
+    form("Record training outcome", [
+      { name: "status", label: "Outcome", type: "select", options: [["completed", "Completed"], ["not_completed", "Not completed"]], value: registration.completionStatus || "completed" },
+      { name: "certificateReference", label: "Certificate reference (optional)", value: registration.certificateReference },
+      { name: "notes", label: "Completion notes", type: "textarea", value: registration.completionNotes }
+    ], async (v) => {
+      await Hub.repository.call("record_training_completion", {
+        p_registration_id: registration.id, p_completion_status: v.status,
+        p_certificate_reference: v.certificateReference || null, p_completion_notes: v.notes || null
+      });
+      const registrations = (program.registrations || []).map(r => r.id === registration.id
+        ? Object.assign({}, r, { completionStatus: v.status, certificateReference: v.certificateReference || "", completionNotes: v.notes || "" }) : r);
+      syncProgram(program, { registrations });
+      toast("Training outcome recorded");
+    });
+  }
+
+  function registrationRows(program, manager) {
+    const rows = manager ? (program.registrations || []) : (program.registrations || []).filter(r => r.workerId === me());
+    if (!rows.length) return empty(manager ? "No registrations yet." : "You have not registered for this programme.");
+    return rows.map(registration => {
+      const person = manager ? names.user(registration.workerId) : "Your registration";
+      const actions = [];
+      if (manager && registration.status === "pending") {
+        actions.push(button("Approve", () => review(program, registration, "approved"), { kind: "small primary" }));
+        actions.push(button("Decline", () => review(program, registration, "rejected"), { kind: "small danger" }));
+      }
+      if (manager && registration.status === "approved" && ["Published", "Completed"].includes(program.status)) {
+        actions.push(button("Attendance", () => attendanceForm(program, registration), { kind: "small" }));
+      }
+      if (manager && program.status === "Completed" && registration.status === "approved" &&
+          ["Present", "Late"].includes(registration.attendanceStatus)) {
+        actions.push(button("Outcome", () => completionForm(program, registration), { kind: "small" }));
+      }
+      return h("div", { class: "list-row" },
+        h("div", { class: "main" }, h("strong", null, person),
+          h("div", { class: "meta" }, badge(registration.status), registration.attendanceStatus && badge(registration.attendanceStatus),
+            registration.completionStatus && badge(registration.completionStatus === "completed" ? "Completed" : "Not completed"),
+            registration.notes && h("span", null, registration.notes),
+            registration.completionNotes && h("span", null, registration.completionNotes))),
+        h("div", { class: "actions" }, actions));
+    });
+  }
+
+  function programCard(program, worker) {
+    const manager = canManage(program);
+    const myRegistration = (program.registrations || []).find(r => r.workerId === me());
+    const future = program.startAt && program.startAt > Hub.store.now().slice(0, 16);
+    const actions = [];
+    if (manager && !["Completed", "Cancelled"].includes(program.status)) {
+      actions.push(button("Edit", () => editProgram(program), { kind: "small" }));
+      actions.push(button("Complete programme", () => confirm("Complete training", `Mark “${program.title}” completed?`, "Complete", async () => {
+        await Hub.repository.call("complete_training_program", { p_program_id: program.id });
+        syncProgram(program, { status: "Completed" });
+        toast("Training programme completed");
+      }), { kind: "small primary", disabled: program.status !== "Published" }));
+      actions.push(button("Cancel", () => confirm("Cancel training", `Cancel “${program.title}”?`, "Cancel", async () => {
+        await Hub.repository.call("cancel_training_program", { p_program_id: program.id });
+        syncProgram(program, { status: "Cancelled" });
+        toast("Training programme cancelled");
+      }), { kind: "small danger" }));
+    }
+    if (!manager && program.status === "Published" && !myRegistration && future) {
+      actions.push(button("Register", () => register(program), { kind: "small primary" }));
+    }
+    return panel(program.title, [
+      facts([
+        ["Type", String(program.trainingType || "general").replace(/^./, x => x.toUpperCase())],
+        ["Date", program.startAt ? fmt.dateTime(program.startAt) : fmt.date(program.date)],
+        ["End", program.endAt ? fmt.dateTime(program.endAt) : "Not set"],
+        ["Trainer", program.facilitator || "Not set"],
+        ["Area", names.area(program.functionalAreaId)],
+        ["Location", program.location || "Not set"],
+        ["Capacity", program.capacity || "Not limited"],
+        ["Approved participants", (program.registrations || []).filter(r => r.status === "approved").length]
+      ]),
+      program.topics && h("p", null, program.topics),
+      myRegistration && !manager && h("p", { class: "note" }, `Your registration: ${myRegistration.status}.`),
+      manager && panel("Registrations", registrationRows(program, true)),
+      !manager && myRegistration && panel("Your training record", registrationRows(program, false))
+    ], h("div", { class: "actions" }, badge(program.status), actions));
+  }
 
   Hub.screens.training = function () {
-    const worker = Hub.auth.role === "worker";
-    const sessions = Hub.store.where("trainingSessions", (t) => !worker || t.attendeeIds.includes(me())).sort((a, b) => b.date.localeCompare(a.date));
-    const levels = Hub.store.settings.levels;
-    const coverage = Hub.store.where("functionalAreas", (a) => a.active).map((a) => ({
-      area: a, people: Hub.store.where("users", (u) => u.active && u.functionalAreaIds.includes(a.id) && levels.indexOf(u.level) > 0)
-    }));
+    const worker = Hub.auth.role === "worker" || Hub.auth.role === "church_leadership";
+    const programs = Hub.store.all("trainingSessions")
+      .filter(program => worker ? program.status === "Published" : canManage(program) || program.status === "Published")
+      .sort((a, b) => (a.startAt || "").localeCompare(b.startAt || ""));
     return [
-      pageHead("Training", worker ? "Sessions you have joined and skills you practised." : "Sessions, observations and backup cover.",
-        [Hub.auth.isHead() && button("Create session", () => editSession(), { kind: "primary", icon: "plus" })]),
-      sessions.length ? sessions.map((t) => panel(t.title, [
-        facts([["Date", fmt.date(t.date)], ["Facilitator", t.facilitator], ["Topics", t.topics], ["Areas", t.functionalAreaIds.map(names.area).join(", ")],
-          ["Attendees", worker ? "You" : t.attendeeIds.map(names.user).join(", ")], ["Follow-up", t.followUp], ["Notes", t.notes]]),
-        list(t.attendeeIds.filter((id) => (!worker || id === me()) && t.outcomes[id]).map((id) => [h("div", { class: "main" }, h("strong", null, names.user(id) + ": "), t.outcomes[id])]), "No skill observations yet.")
-      ], Hub.auth.isLeader() && h("div", { class: "actions" },
-        canObserve(t) && button("Observations", () => outcomes(t), { kind: "small" }),
-        link("Attendance", "#/attendance/" + t.id, "small"),
-        Hub.auth.isHead() && button("Edit", () => editSession(t), { kind: "small" })))) : empty("No training sessions yet."),
-      !worker && panel("Backup coverage by area", table([
-        ["Area", (c) => c.area.name],
-        ["Competent or above", (c) => c.people.map((p) => p.fullName).join(", ") || "Nobody"],
-        ["Cover", (c) => badge(c.people.length >= 2 ? "Covered" : "Needs backup", c.people.length >= 2 ? "good" : "warn")]
-      ], coverage, "No functional areas are enabled.")),
-      !worker && panel("Competence labels", table([
-        ["Worker", (w) => link(w.fullName, "#/team/" + w.id)], ["Label", (w) => w.level],
-        ["Change", (w) => (Hub.auth.isHead() ? button("Change", () => setLevel(w), { kind: "small" }) : "Department Head only")]
-      ], Hub.store.where("users", (w) => w.active), "No active workers."))
+      pageHead("Training", worker ? "Published programmes and your registrations." : "Manage training programmes, registrations and outcomes.",
+        [Hub.auth.isLeader() && button("Create programme", () => editProgram(null), { kind: "primary", icon: "plus" })]),
+      programs.length ? programs.map(program => programCard(program, worker)) : empty("No training programmes are available.")
     ];
   };
 })();
