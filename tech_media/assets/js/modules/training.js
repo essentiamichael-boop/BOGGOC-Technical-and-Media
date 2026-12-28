@@ -99,7 +99,7 @@
 
   function completionForm(program, registration) {
     form("Record training outcome", [
-      { name: "status", label: "Outcome", type: "select", options: [["completed", "Completed"], ["not_completed", "Not completed"]], value: registration.completionStatus || "completed" },
+      { name: "status", label: "Outcome", type: "select", options: [["completed", "Completed"], ["not_completed", "Not completed"]], value: registration.completionStatus || (["Present", "Late"].includes(registration.attendanceStatus) ? "completed" : "not_completed") },
       { name: "certificateReference", label: "Certificate reference (optional)", value: registration.certificateReference },
       { name: "notes", label: "Completion notes", type: "textarea", value: registration.completionNotes }
     ], async (v) => {
