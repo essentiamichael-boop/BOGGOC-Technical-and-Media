@@ -3,6 +3,7 @@
   const { h, badge, button, fmt, names, options, select, panel, pageHead, table, filtered, form, toast, empty, notice, rules } = Hub.ui;
   const STATUS = ["Not Recorded", "Present", "Late", "Excused", "Absent"];
   const RECORDABLE = [["present", "Present"], ["late", "Late"], ["excused", "Excused"], ["absent", "Absent"]];
+  const ATT_OPTIONS = [["", "Choose status"]].concat(RECORDABLE);
   const state = { from: "", to: "" };
   const me = () => Hub.auth.userId;
 
@@ -75,9 +76,13 @@
         const record = recordFor(session.id, worker.id);
         const value = record ? record.status : "Not Recorded";
         if (!canRecord(worker, session) || session.status !== "Open") return badge(value);
-        const control = select(RECORDABLE, value.toLowerCase() === "not recorded" ? "" : value.toLowerCase(),
+        const control = select(ATT_OPTIONS, value.toLowerCase() === "not recorded" ? "" : value.toLowerCase(),
           { id: "att-" + worker.id, "aria-label": "Attendance for " + worker.fullName });
-        control.addEventListener("change", () => save(session.id, worker.id, { status: control.value }).catch(error => toast(error.message || "Attendance save failed", "bad")));
+        control.addEventListener("change", () => {
+          const next = control.value;
+          control.value = value.toLowerCase() === "not recorded" ? "" : value.toLowerCase();
+          save(session.id, worker.id, { status: next }).catch(error => toast(error.message || "Attendance save failed", "bad"));
+        });
         return control;
       }],
       ["Note", worker => {
