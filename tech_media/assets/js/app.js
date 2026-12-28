@@ -98,6 +98,7 @@
   Hub.session.onChange((profile, error) => {
     if (!profile) {
       ready = false;
+      if (Hub.store && Hub.store.clearRemote) Hub.store.clearRemote();
       login(error && error.message ? error.message : "");
     } else startAuthenticated();
   });
