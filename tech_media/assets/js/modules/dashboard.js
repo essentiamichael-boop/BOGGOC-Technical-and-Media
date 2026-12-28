@@ -31,7 +31,8 @@
 
   function greeting() {
     const hour = new Date().getHours();
-    const who = Hub.auth.user ? ", " + Hub.auth.user.displayName : "";
+    const firstName = Hub.auth.user ? String(Hub.auth.user.fullName || "").trim().split(/\s+/)[0] : "";
+    const who = firstName ? ", " + firstName : "";
     return (hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening") + who;
   }
   const subtitle = () => `${fmt.date(Hub.store.today())}. ${Hub.store.settings.displayName}.`;
