@@ -49,6 +49,7 @@
     "update_my_duty_assignment",
     "update_my_duty_assignment_note",
     "update_service_with_reschedule",
+    "create_service_with_checklist",
     "update_my_maintenance_task"
   ]);
 
