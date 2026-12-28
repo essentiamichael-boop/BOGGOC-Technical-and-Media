@@ -81,12 +81,14 @@ window.Hub = window.Hub || {};
     get(collection, id) { return db[collection].find((r) => r.id === id) || null; },
     where(collection, test) { return db[collection].filter(test); },
     insert(collection, prefix, record) {
+      if (remoteMode) throw new Error("This operation is not connected to the secure database yet.");
       const saved = Object.assign({ id: newId(prefix) }, record);
       db[collection].push(saved);
       persist("insert", collection, saved);
       return saved;
     },
     update(collection, id, patch) {
+      if (remoteMode) throw new Error("This operation is not connected to the secure database yet.");
       const record = this.get(collection, id);
       if (!record) return null;
       Object.assign(record, patch);
@@ -94,14 +96,15 @@ window.Hub = window.Hub || {};
       return record;
     },
     remove(collection, id) {
+      if (remoteMode) throw new Error("This operation is not connected to the secure database yet.");
       const index = db[collection].findIndex((r) => r.id === id);
       if (index < 0) return;
       const [record] = db[collection].splice(index, 1);
       persist("delete", collection, record);
     },
-    saveSettings(patch) { Object.assign(db.settings, patch); persist("update", "settings", db.settings); },
+    saveSettings(patch) { if (remoteMode) throw new Error("Settings editing is not enabled yet."); Object.assign(db.settings, patch); persist("update", "settings", db.settings); },
     getReportNotes(key) { return db.reportNotes[key] || {}; },
-    saveReportNotes(key, value) { db.reportNotes[key] = value; persist("update", "reportNotes", value); },
+    saveReportNotes(key, value) { if (remoteMode) throw new Error("Report note editing is not enabled yet."); db.reportNotes[key] = value; persist("update", "reportNotes", value); },
     log(actorId, action, entityType, entityId, summary) {
       if (remoteMode) return;
       db.activityLog.unshift({ id: newId("log"), actorId, action, entityType, entityId, timestamp: nowIso(), summary });
