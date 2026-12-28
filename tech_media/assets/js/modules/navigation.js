@@ -11,12 +11,16 @@
   const items = (current) => PAGES.filter(([key]) => Hub.auth.canSee(key)).map(([key, label]) =>
     h("a", { href: "#/" + key, "aria-current": key === current ? "page" : null }, icon(key), label));
 
-  function bottomBar(current, drawer) {
+  function bottomBar(current) {
     const primary = ["dashboard", "services", "roster", "faults", "reports"].filter((k) => Hub.auth.canSee(k)).slice(0, 4);
-    const more = h("button", { type: "button", "aria-expanded": "false", "aria-controls": "drawer", "aria-current": primary.includes(current) ? null : "page" }, icon("more"), "More");
-    more.addEventListener("click", () => more.setAttribute("aria-expanded", String(drawer.classList.toggle("open"))));
     return h("nav", { class: "bottom-nav", "aria-label": "Main" },
-      primary.map((k) => h("a", { href: "#/" + k, "aria-current": k === current ? "page" : null }, icon(k), SHORT[k])), more);
+      primary.map((k) => h("a", { href: "#/" + k, "aria-current": k === current ? "page" : null }, icon(k), SHORT[k])));
+  }
+
+  function moreButton(drawer) {
+    const more = h("button", { type: "button", class: "btn small icon-only", "aria-label": "More", title: "More", "aria-expanded": "false", "aria-controls": "drawer" }, icon("more"));
+    more.addEventListener("click", () => more.setAttribute("aria-expanded", String(drawer.classList.toggle("open"))));
+    return more;
   }
 
   function accountBar() {
@@ -54,7 +58,8 @@
       const mobileTools = h("header", { class: "mobile-tools", "aria-label": "Account shortcuts" },
         h("span", { class: "mobile-tools-name" }, Hub.auth.user ? Hub.auth.user.fullName : "BOGCOC Hub"),
         h("button", { type: "button", class: "btn small icon-only", "aria-label": "My profile", title: "My profile", onclick: () => Hub.app.go("#/profile") }, icon("profile")),
-        mobileTheme);
+        mobileTheme,
+        moreButton(drawer));
       return h("div", { class: "shell" },
         h("aside", { class: "sidebar" },
           h("div", { class: "brand" }, h("img", { src: "assets/images/logo-placeholder.svg", alt: "Logo placeholder" }),
@@ -62,7 +67,7 @@
           h("nav", { class: "nav", "aria-label": "Main" }, items(current)), accountBar()),
         mobileTools,
         content,
-        drawer, bottomBar(current, drawer));
+        drawer, bottomBar(current));
     }
   };
 })();

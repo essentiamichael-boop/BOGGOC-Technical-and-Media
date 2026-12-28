@@ -159,7 +159,7 @@ dialog, :root[data-theme="dark"] dialog { background: var(--surface); color: var
   .bottom-nav, :root[data-theme="dark"] .bottom-nav { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow-lift); }
   .bottom-nav a, .bottom-nav button { color: var(--muted); border-radius: 18px; }
   .bottom-nav [aria-current=page], :root[data-theme="dark"] .bottom-nav [aria-current=page] { background: var(--grad); color: #fff; box-shadow: 0 6px 16px rgb(31 122 80 / .32); }
-  .drawer.nav.open, :root[data-theme="dark"] .drawer.nav.open { display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 26px; box-shadow: var(--shadow-lift); bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .drawer.nav.open, :root[data-theme="dark"] .drawer.nav.open { display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 26px; box-shadow: var(--shadow-lift); top: 68px; bottom: auto; max-height: calc(100dvh - 170px - env(safe-area-inset-bottom)); }
   .drawer.nav a { color: var(--ink); border-radius: 14px; }
   .drawer.nav a[aria-current=page], :root[data-theme="dark"] .drawer.nav a[aria-current=page] { background: var(--grad); color: #fff; }
   .drawer .account-menu { margin: 10px 0 0; }
@@ -202,3 +202,13 @@ dialog, :root[data-theme="dark"] dialog { background: var(--surface); color: var
 :root[data-theme="dark"] .bottom-nav a:not([aria-current=page]), :root[data-theme="dark"] .sidebar .nav a:not([aria-current=page]) { color: var(--muted); }
 :root[data-theme="dark"] .drawer.nav a, :root[data-theme="dark"] a.btn, :root[data-theme="dark"] .list .main > a { color: var(--title); }
 :root[data-theme="dark"] .bottom-nav a[aria-current=page], :root[data-theme="dark"] .tabs a[aria-current=page] { color: #fff; }
+
+/* Taps: no flash box, press-shrink or focus ring from touch. Keyboard focus rings stay. */
+* { -webkit-tap-highlight-color: transparent; }
+.btn, .tick, .nav a, .bottom-nav a, summary, .tabs a, a.figure { -webkit-user-select: none; user-select: none; }
+.btn:not(:disabled):active, .tick:not(:disabled):active { transform: none; }
+a:focus:not(:focus-visible), button:focus:not(:focus-visible), summary:focus:not(:focus-visible) { outline: none; }
+@media (hover: none) {
+  a.figure:hover, .figure:hover, .btn.primary:hover, .nav a:hover, .bottom-nav a .icon, .bottom-nav a:hover .icon { transform: none; filter: none; }
+}
+.mobile-tools .btn[aria-expanded="true"] { background: var(--grad); color: #fff; }

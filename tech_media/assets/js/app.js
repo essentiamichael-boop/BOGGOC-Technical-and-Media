@@ -22,7 +22,7 @@
   let ready = false;
   let bootPromise = null;
   let splashComplete = false;
-  const splashDelay = new Promise(resolve => setTimeout(() => { splashComplete = true; resolve(); }, 3500));
+  const splashDelay = new Promise(resolve => setTimeout(() => { splashComplete = true; resolve(); }, 2500));
 
   function route() {
     const [page = "dashboard", ...params] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
