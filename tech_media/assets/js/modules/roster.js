@@ -1,7 +1,7 @@
 /* Duty Roster: assignments by service, area or worker, plus My Duties. */
 (function () {
   const { h, badge, button, link, fmt, names, options, panel, pageHead, table, filtered, matches, form, toast, empty, notice, rules, staff } = Hub.ui;
-  const STATUSES = ["Not started", "In progress", "Completed", "Blocked", "Cancelled"];
+  const STATUSES = ["Not started", "Accepted", "In progress", "Completed", "Blocked", "Cancelled"];
   const state = { q: "", status: "", area: "" };
   let view = "service";
   const me = () => Hub.auth.userId;
@@ -46,7 +46,7 @@
       const payload = {
         service_id: v.serviceId || null, title: v.title, instructions: v.instructions || null,
         assigned_to: v.assigneeId || null, backup_worker_id: v.backupAssigneeId || null,
-        functional_area_id: v.functionalAreaId, assigned_by: Hub.auth.userId, due_at: v.dueAt || null,
+        functional_area_id: v.functionalAreaId, assigned_by: Hub.auth.userId, due_at: v.dueAt ? new Date(v.dueAt).toISOString() : null,
         priority: toDb(v.priority), status: ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[v.status] || "assigned",
         needs_backup: !!v.needsBackup, electrical: !!v.electrical,
         collaborator_ids: v.collaboratorIds || [], progress_note: v.note || null
