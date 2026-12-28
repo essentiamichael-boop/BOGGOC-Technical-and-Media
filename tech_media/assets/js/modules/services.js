@@ -230,6 +230,7 @@
 
   function detail(s, tab, phase) {
     const tabs = [["overview", "Overview"], ["roster", "Roster"], ["checklist", "Checklist"]];
+    if (!tabs.some(([key]) => key === tab)) tab = "overview";
     const body = {
       overview: () => overview(s), roster: () => roster(s), checklist: () => Hub.checklists.view(s, phase),
       requirements: () => Hub.requirements.panel(s.id), issues: () => issues(s), report: () => report(s)
