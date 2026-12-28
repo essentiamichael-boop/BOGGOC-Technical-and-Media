@@ -82,12 +82,14 @@
       }
       selectedFile = chosen; removeAvatar = false;
       const preview = URL.createObjectURL(chosen);
-      photoElement.replaceWith(h("img", { class: "profile-photo", src: preview, alt: "Selected profile picture preview" }));\n      photoElement = document.querySelector(".profile-photo");
+      photoElement.replaceWith(h("img", { class: "profile-photo", src: preview, alt: "Selected profile picture preview" }));
+      photoElement = document.querySelector(".profile-photo");
       status.textContent = chosen.name + " is ready to upload when you save.";
     });
     const remove = button("Remove picture", () => {
       selectedFile = null; file.value = ""; removeAvatar = true;
-      photoElement.replaceWith(h("div", { class: "profile-photo profile-photo-fallback" }, (user.displayName || "U").slice(0,1).toUpperCase()));\n      photoElement = document.querySelector(".profile-photo");
+      photoElement.replaceWith(h("div", { class: "profile-photo profile-photo-fallback" }, (user.displayName || "U").slice(0,1).toUpperCase()));
+      photoElement = document.querySelector(".profile-photo");
       status.textContent = "Your picture will be removed when you save.";
     }, { kind: "small" });
     return [
