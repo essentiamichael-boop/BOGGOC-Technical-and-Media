@@ -26,7 +26,7 @@ Row Level Security (RLS) remains the actual authorization boundary. The frontend
 9. Demo role switching removed. Only Dashboard, Service Operations, Checklists and Duty Roster are currently exposed; other modules remain disabled until their writes are migrated.
 
 ## Remaining before production
-- Migrate Team, Equipment, Maintenance, Attendance, Reports, Training, Announcements and Settings operations.
+- Add a secure in-app invitation flow if desired. Until then, new accounts must be invited through Supabase Authentication; the Team screen manages existing profiles only.\n- Finish real-account end-to-end and mobile-browser testing, including all role/permission combinations.
 - Verify every role and workflow with real test accounts.
 - Test the deployed preview in mobile browsers.
 - Review all RLS behavior and error states.
