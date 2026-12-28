@@ -9,7 +9,7 @@
 
   const events = () => Hub.store.all("attendanceSessions")
     .filter(session => Hub.auth.isHead() || (session.functionalAreaId && Hub.auth.manages(session.functionalAreaId)) ||
-      (session.serviceId && rules.scheduledIds(session.serviceId).includes(me()) && (!session.functionalAreaId || (Hub.auth.user && Hub.auth.user.functionalAreaIds.includes(session.functionalAreaId)))) || recordFor(session.id, me()))
+      (Hub.auth.role === "worker" && session.serviceId && rules.scheduledIds(session.serviceId).includes(me()) && (!session.functionalAreaId || (Hub.auth.user && Hub.auth.user.functionalAreaIds.includes(session.functionalAreaId)))) || recordFor(session.id, me()))
     .map(session => ({
       id: session.id, serviceId: session.serviceId, functionalAreaId: session.functionalAreaId,
       date: session.date, label: `${session.title}, ${fmt.date(session.date)}${session.functionalAreaId ? " — " + names.area(session.functionalAreaId) : " — Department-wide"}`
