@@ -26,6 +26,10 @@
       h("div", { class: "account-menu-panel" },
         h("p", { class: "account-menu-name" }, user ? user.fullName : "Signed in"),
         h("p", { class: "muted small" }, "Secure BOGGOC workspace"),
+        h("button", { type: "button", class: "btn small theme-toggle", onclick: () => {
+          Hub.theme.toggle();
+          Hub.app.refresh();
+        } }, icon(Hub.theme.current === "dark" ? "sun" : "moon"), Hub.theme.current === "dark" ? "Switch to light mode" : "Switch to dark mode"),
         h("button", { type: "button", class: "btn small danger", onclick: async () => {
           try { await Hub.session.signOut(); } catch (error) { console.error(error); Hub.ui.toast(error.message || "Sign out failed", "bad"); }
         } }, "Sign out")));
