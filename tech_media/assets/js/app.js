@@ -21,6 +21,7 @@
     const confirmPassword = h("input", { type: "password", name: "confirm_password", autocomplete: "new-password", required: true, placeholder: "Re-enter your password" });
     const feedback = h("p", { class: "error", role: "alert" }, errorMessage || "");
     const info = h("p", { class: "notice info", role: "status" }, infoMessage || "");
+    info.hidden = !infoMessage;
     const submit = h("button", { type: "submit", class: "btn primary" }, "Sign in");
     const switcher = h("button", { type: "button", class: "btn login-switch" }, "Create an account");
     const form = h("form", { class: "login-form", onsubmit: async (event) => {
@@ -66,6 +67,7 @@
       switcher.textContent = signingUp ? "Already have an account? Sign in" : "Create an account";
       feedback.textContent = "";
       info.textContent = "";
+      info.hidden = true;
     }
     switcher.addEventListener("click", () => setMode(mode === "signup" ? "signin" : "signup"));
     form.append(h("label", null, "Email address", email), h("label", null, "Password", password), feedback, info, submit);
