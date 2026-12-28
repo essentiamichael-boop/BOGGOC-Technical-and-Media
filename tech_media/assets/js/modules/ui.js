@@ -40,7 +40,9 @@ window.Hub = window.Hub || {};
     block: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12",
     dash: "M6 12h12",
     close: "M6 6l12 12M18 6L6 18",
-    print: "M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"
+    print: "M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z",
+    sun: "M12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.42 1.42M16.94 16.94l1.42 1.42M18.36 5.64l-1.42 1.42M7.06 16.94l-1.42 1.42M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z",
+    moon: "M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5z"
   };
   function icon(name) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
