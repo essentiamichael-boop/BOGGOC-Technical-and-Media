@@ -25,6 +25,7 @@ window.Hub = window.Hub || {};
     services: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4",
     roster: "M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-5",
     team: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M18 15c3 .5 4 3 4 6",
+    profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.2 3.3-7 8-7s8 2.8 8 7",
     equipment: "M3 7h18v13H3zM8 7V4h8v3M3 13h18",
     faults: "M12 3l10 18H2zM12 10v5M12 18v.01",
     attendance: "M4 5h16v15H4zM8 12l3 3 5-6",
