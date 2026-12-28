@@ -74,7 +74,7 @@
     const faultReports = arr(s,"maintenance_requests").map(f => ({ id:f.id, title:f.fault_title, description:f.fault_description || "",
       equipmentId:f.equipment_id || "", systemName:f.system_name || "", location:f.location || "", reportedBy:f.reported_by, reportedAt:f.created_at || "", dueAt:dateOnly(f.due_at),
       priority:({ low:"Low", medium:"Normal", high:"High", critical:"Critical" })[f.severity] || label(f.severity), impact:f.impact || "", assignedTo:f.assigned_to || "", status:statusLabel(f.status), electrical:!!f.requires_electrical_authorisation,
-      resolutionNotes:f.repair_notes || "", resolvedAt:f.resolved_at || "", updates:[], updatedAt:f.created_at || "" }));
+      resolutionNotes:f.repair_notes || "", resolvedAt:f.resolved_at || "", updates:[], updatedAt:f.updated_at || f.created_at || "" }));
     const attendanceSessions = arr(s,"attendance_sessions").map(a => ({ id:a.id, serviceId:a.service_id || "", title:a.title, sessionType:a.session_type, functionalAreaId:a.functional_area_id || "", date:dateOnly(a.session_date), startTime:timeOnly(a.start_time), endTime:timeOnly(a.end_time), status:statusLabel(a.status) }));
     const attendance = arr(s,"attendance_records").map(a => ({ id:a.id, eventId:a.session_id, workerId:a.worker_id, status:label(a.attendance_status),
       recordedBy:a.marked_by || "", recordedAt:a.checked_in_at || a.created_at || "", note:a.notes || "" }));
