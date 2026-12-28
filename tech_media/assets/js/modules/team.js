@@ -133,8 +133,8 @@
         !worker.active && button("Approve as Worker", () => approveWorker(worker), { kind: "primary" }),
         worker.active && button("Change role", () => roleForm(worker), { kind: "small" }),
         worker.active && button("Deactivate account", () => accessForm(worker), { kind: "small" }),
-        button("Assign area", () => areaForm(worker), { kind: "small" }),
-        button(worker.electricalAuthorised ? "Revoke electrical competency" : "Approve electrical competency", () => electricalCompetency(worker), { kind: "small" })
+        worker.active && button("Assign area", () => areaForm(worker), { kind: "small" }),
+        worker.active && button(worker.electricalAuthorised ? "Revoke electrical competency" : "Approve electrical competency", () => electricalCompetency(worker), { kind: "small" })
       ]),
       notice("People can register from the sign-in page. New accounts are held as pending Workers until you approve them. Approval activates the Worker account; changing their role is a separate action.", "info"),
       h("div", { class: "grid2" },
