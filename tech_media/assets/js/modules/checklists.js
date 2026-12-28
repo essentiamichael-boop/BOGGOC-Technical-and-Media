@@ -150,21 +150,33 @@
     };
     const saveTemplate = () => form("Save as template", [{ name: "name", label: "Template name", required: true, wide: true }], async (v) => {
       const start = new Date(`${service.date}T${service.startTime}`);
-      const phases = {};
-      Object.keys(PHASES).forEach((p) => { phases[p] = all.filter((i) => i.phase === p).map((i) => ({ title: i.title, description: i.description, functionalAreaId: i.functionalAreaId, priority: i.priority, required: i.required, offsetMin: Math.round((new Date(i.dueAt) - start) / 60000) })); });
-      const remote = await Hub.repository.insert("checklist_templates", { name: v.name, description: `Template saved from ${service.title}`, is_active: true });
-      const savedPhases = { before: [], during: [], after: [] };
-      for (const phase of Object.keys(PHASES)) {
-        for (const item of phases[phase]) {
-          const row = await Hub.repository.insert("checklist_template_items", {
-            template_id: remote.id, title: item.title, description: item.description || null, phase,
-            functional_area_id: item.functionalAreaId || null, priority: String(item.priority || "Normal").toLowerCase(),
-            is_required: item.required !== false, sort_order: savedPhases[phase].length
+      const templateItems = [];
+      Object.keys(PHASES).forEach(phase => {
+        all.filter(item => item.phase === phase).forEach(item => {
+          templateItems.push({
+            title: item.title, description: item.description || null, phase,
+            functional_area_id: item.functionalAreaId || null,
+            priority: String(item.priority || "Normal").toLowerCase(),
+            is_required: item.required !== false, sort_order: templateItems.length,
+            offset_minutes: Math.round((new Date(item.dueAt) - start) / 60000)
           });
-          savedPhases[phase].push(Object.assign({}, item, { id: row.id }));
-        }
-      }
-      Hub.store.applyRemote("insert", "checklistTemplates", { id: remote.id, name: remote.name, serviceType: service.type, phases: savedPhases, active: true });
+        });
+      });
+      const remote = await Hub.repository.call("create_checklist_template_with_items", {
+        p_name: v.name, p_description: `Template saved from ${service.title}`, p_items: templateItems
+      });
+      const savedPhases = { before: [], during: [], after: [] };
+      (remote.items || []).forEach(row => {
+        savedPhases[row.phase].push({
+          id: row.id, title: row.title, description: row.description || "",
+          functionalAreaId: row.functional_area_id, priority: String(row.priority || "normal").replace(/_/g, " ").replace(/^./, x => x.toUpperCase()),
+          required: row.is_required, offsetMin: row.offset_minutes || 0, sortOrder: row.sort_order || 0
+        });
+      });
+      Hub.store.applyRemote("insert", "checklistTemplates", {
+        id: remote.template.id, name: remote.template.name, serviceType: service.type,
+        phases: savedPhases, active: true
+      });
       toast("Template saved");
     });
     const c = statusCounts(all);
