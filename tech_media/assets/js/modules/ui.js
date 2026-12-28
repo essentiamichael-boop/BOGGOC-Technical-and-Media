@@ -362,7 +362,9 @@ window.Hub = window.Hub || {};
       if (session) return session.attendeeIds.slice();
       const ids = new Set((Hub.store.get("services", eventId) || {}).workerIds || []);
       Hub.store.where("dutyAssignments", (d) => d.serviceId === eventId && d.status !== "Cancelled")
-        .forEach((d) => [d.assigneeId, ...(d.collaboratorIds || [])].forEach((id) => id && ids.add(id)));
+        .forEach((d) => [d.assigneeId, d.backupAssigneeId, ...(d.collaboratorIds || [])].forEach((id) => id && ids.add(id)));
+      Hub.store.where("checklistItems", item => item.serviceId === eventId && item.status !== "Cancelled")
+        .forEach(item => item.assigneeId && ids.add(item.assigneeId));
       return [...ids];
     }
   };
