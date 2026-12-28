@@ -111,10 +111,25 @@
     Hub.store.applyRemote("update", "equipmentMovements", Object.assign({}, movement, { status: "Completed" }));
     const item = Hub.store.get("equipment", movement.equipmentId);
     if (item) Hub.store.applyRemote("update", "equipment", Object.assign({}, item, {
-      operationalStatus: reserved(item.id) >= item.quantity ? "In Use" : "Available",
+      operationalStatus: out(item.id) > 0 ? "In Use" : "Available",
       custodianId: movement.assignedTo
     }));
     toast("Receipt confirmed");
+    Hub.app.refresh();
+  }
+
+  async function confirmReturn(movement) {
+    await Hub.repository.call("complete_equipment_movement", { p_movement_id: movement.id });
+    Hub.store.applyRemote("update", "equipmentMovements", Object.assign({}, movement, {
+      status: "Completed", returnedAt: new Date().toISOString()
+    }));
+    const item = Hub.store.get("equipment", movement.equipmentId);
+    if (item) Hub.store.applyRemote("update", "equipment", Object.assign({}, item, {
+      operationalStatus: out(item.id) > 0 ? "In Use" : "Available",
+      custodianId: out(item.id) > 0 ? item.custodianId : "",
+      condition: movement.conditionOnReturn ? movement.conditionOnReturn.replace(/^./, x => x.toUpperCase()) : item.condition
+    }));
+    toast("Return confirmed");
     Hub.app.refresh();
   }
 
@@ -135,15 +150,15 @@
         notes: v.notes || null
       });
       const pending = movementFromDb(remote);
-      await Hub.repository.call("approve_equipment_movement", { p_movement_id: remote.id });
-      await Hub.repository.call("complete_equipment_movement", { p_movement_id: remote.id });
-      pending.status = "Completed";
-      pending.returnedAt = new Date().toISOString();
       Hub.store.applyRemote("insert", "equipmentMovements", pending);
+      await Hub.repository.call("approve_equipment_movement", { p_movement_id: remote.id });
+      Hub.store.applyRemote("update", "equipmentMovements", Object.assign({}, pending, { status: "Approved" }));
+      await Hub.repository.call("complete_equipment_movement", { p_movement_id: remote.id });
+      Hub.store.applyRemote("update", "equipmentMovements", Object.assign({}, pending, { status: "Completed", returnedAt: new Date().toISOString() }));
       const item = Hub.store.get("equipment", e.id);
       if (item) Hub.store.applyRemote("update", "equipment", Object.assign({}, item, {
-        operationalStatus: reserved(item.id) > 0 ? "In Use" : "Available",
-        custodianId: reserved(item.id) > 0 ? item.custodianId : "",
+        operationalStatus: out(item.id) > 0 ? "In Use" : "Available",
+        custodianId: out(item.id) > 0 ? item.custodianId : "",
         condition: v.conditionOnReturn
       }));
       toast("Return recorded");
@@ -154,7 +169,7 @@
     const leader = manager(e);
     const moves = movements(e.id);
     const faults = Hub.store.where("faultReports", f => f.equipmentId === e.id);
-    const moveRows = moves.filter(m => m.movementType === "Issue" || m.movementType === "Transfer");
+    const moveRows = moves;
     return [
       h("p", null, link("Back to the register", "#/equipment")),
       pageHead(e.name, e.category, [badge(e.operationalStatus),
@@ -187,7 +202,8 @@
         ["Status / action", m => h("div", { class: "actions" },
           badge(m.status),
           m.status === "Pending" && leader && button("Approve", () => approve(m).catch(error => toast(error.message || "Approval failed", "bad")), { kind: "small primary" }),
-          m.status === "Approved" && m.assignedTo === me() && button("Confirm receipt", () => confirmReceipt(m).catch(error => toast(error.message || "Receipt failed", "bad")), { kind: "small primary" }),
+          m.status === "Approved" && m.movementType === "Issue" && m.assignedTo === me() && button("Confirm receipt", () => confirmReceipt(m).catch(error => toast(error.message || "Receipt failed", "bad")), { kind: "small primary" }),
+          m.status === "Approved" && m.movementType === "Return" && leader && button("Confirm return", () => confirmReturn(m).catch(error => toast(error.message || "Return failed", "bad")), { kind: "small primary" }),
           m.status === "Completed" && m.movementType === "Issue" && leader &&
             returnedFor(m.id) < m.quantity && button("Record return", () => giveBack(e, m), { kind: "small" })
         )]
