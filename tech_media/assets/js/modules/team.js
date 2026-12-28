@@ -3,7 +3,7 @@
   const { h, badge, button, link, fmt, names, options, panel, pageHead, list, table, filtered, facts, form, confirm, toast, empty, notice, rules } = Hub.ui;
   const state = { q: "", area: "", active: "" };
   const ROLE_OPTIONS = [
-    ["worker", "Department Worker"], ["team_leader", "Team Leader / Supervisor"],
+    ["worker", "Department Worker"], ["team_leader", "Technical Unit Head / Team Leader"],
     ["department_head", "Department Head"], ["church_leadership", "Read-only Church Leadership"]
   ];
   const roleLabel = value => (ROLE_OPTIONS.find(x => x[0] === value) || ["", value])[1];
@@ -19,18 +19,37 @@
     Hub.store.applyRemote("update", "users", Object.assign({}, user, patch));
   }
 
+  function approveWorker(worker) {
+    if (!Hub.auth.isHead() || worker.id === me() || worker.active) return toast("This account cannot be approved from here.", "bad");
+    confirm("Approve registration", `Approve ${worker.fullName} as a Department Worker? You can promote them to a leadership role separately afterwards.`, "Approve as Worker", async () => {
+      const remote = await Hub.repository.updateProfile(worker.id, { role: "worker", is_active: true });
+      updateLocalProfile(worker.id, { role: roleLabel(remote.role), active: remote.is_active });
+      toast("Registration approved. Account is now an active Worker.");
+    });
+  }
+
+  function roleForm(worker) {
+    if (!Hub.auth.isHead() || worker.id === me() || !worker.active) return toast("Approve the account before changing its role.", "bad");
+    form("Change staff role", [
+      { name: "role", label: "Role", type: "select", options: ROLE_OPTIONS, value: dbRole(worker.role) }
+    ], async v => {
+      const remote = await Hub.repository.updateProfile(worker.id, { role: v.role });
+      updateLocalProfile(worker.id, { role: roleLabel(remote.role), active: remote.is_active });
+      toast("Staff role updated");
+    }, "Save role");
+  }
+
   function accessForm(worker) {
     if (!Hub.auth.isHead() || worker.id === me()) return toast("You cannot change your own access from this screen.", "bad");
-    form("Manage account access", [
-      { name: "role", label: "Role", type: "select", options: ROLE_OPTIONS, value: dbRole(worker.role) },
+    form("Manage account status", [
       { name: "active", label: "Account active", type: "checkbox", value: worker.active }
     ], async v => {
       const before = flagged();
-      const remote = await Hub.repository.updateProfile(worker.id, { role: v.role, is_active: !!v.active });
-      updateLocalProfile(worker.id, { role: roleLabel(remote.role), active: remote.is_active });
+      const remote = await Hub.repository.updateProfile(worker.id, { is_active: !!v.active });
+      updateLocalProfile(worker.id, { active: remote.is_active });
       if (flagged() > before) toast("Some assignments may need review after this access change.", "bad");
-      else toast("Account access updated");
-    }, "Save access");
+      else toast("Account status updated");
+    }, "Save status");
   }
 
   function areaForm(worker) {
@@ -111,14 +130,16 @@
       h("p", null, link("Back to the team", "#/team")),
       pageHead(worker.fullName, worker.role, [
         badge(worker.active ? "Active" : "Inactive"),
-        button("Manage access", () => accessForm(worker), { kind: "primary" }),
+        !worker.active && button("Approve as Worker", () => approveWorker(worker), { kind: "primary" }),
+        button("Change role", () => roleForm(worker), { kind: "small" }),
+        button(worker.active ? "Deactivate account" : "Manage status", () => accessForm(worker), { kind: "small" }),
         button("Assign area", () => areaForm(worker), { kind: "small" }),
         button(worker.electricalAuthorised ? "Revoke electrical competency" : "Approve electrical competency", () => electricalCompetency(worker), { kind: "small" })
       ]),
-      notice("People can now submit a registration from the sign-in page. New registrations are created as inactive Department Workers and must be approved here before they can access the hub.", "info"),
+      notice("People can register from the sign-in page. New accounts are held as pending Workers until you approve them. Approval activates the Worker account; changing their role is a separate action.", "info"),
       h("div", { class: "grid2" },
         panel("Account", facts([
-          ["Role", worker.role], ["Status", worker.active ? "Active" : "Inactive"],
+          ["Role", worker.role], ["Status", worker.active ? "Active" : "Awaiting approval"],
           ["Functional areas", worker.functionalAreaIds.map(names.area).join(", ") || "None"],
           ["Approved competencies", skills.map(s => s.competency_code).join(", ") || "None"],
           ["Electrical work", worker.electricalAuthorised ? "Approved competency" : "Not approved"]
@@ -153,8 +174,8 @@
       return worker ? profile(worker) : empty("That profile was not found.", link("Back to the team", "#/team", "primary"));
     }
     return [
-      pageHead("Team", "Manage existing accounts, role access, approved functional areas and competencies."),
-      notice("New applicants appear here as inactive Department Workers. Review their details, then use Manage access to activate an approved account and assign the appropriate role. This screen never creates or exposes passwords.", "info"),
+      pageHead("Team", "Review registrations, approve Workers and manage leadership roles."),
+      (() => { const pending = Hub.store.where("users", w => !w.active); return pending.length ? notice(`${pending.length} registration(s) awaiting approval. Open an account and choose “Approve as Worker”. Role promotion is handled separately.`, "info") : notice("No registrations are currently awaiting approval.", "info"); })(),
       filtered([
         { key: "q", label: "Search name or competency" },
         { key: "area", label: "Functional area", type: "select", options: options.areas("All areas") },
@@ -164,7 +185,7 @@
         ["Role", w => w.role],
         ["Functional areas", w => w.functionalAreaIds.map(names.area).join(", ") || "None"],
         ["Competencies", w => w.skills.join(", ") || "None"],
-        ["Status", w => badge(w.active ? "Active" : "Inactive")]
+        ["Status", w => badge(w.active ? "Active" : "Awaiting approval", w.active ? "good" : "warn")]
       ], Hub.store.where("users", w => matches(w.fullName + " " + (w.skills || []).join(" "), f.q) &&
         (!f.area || w.functionalAreaIds.includes(f.area)) && (!f.active || (f.active === "yes") === w.active)),
       "No accounts match these filters.")))
