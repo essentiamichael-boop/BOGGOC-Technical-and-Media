@@ -7,7 +7,7 @@ This branch connects the BOGGOC Hub frontend to the existing Supabase project. I
 - Project URL: `https://bshgvskxsnyqgrhehscb.supabase.co`
 - Supabase plan target: Free
 - Frontend directory: `tech_media/`
-- Git branch: `supabase-backend-integration`
+- Git branch: `registration-and-motion`
 
 ## Browser configuration
 The browser client uses only the project's Supabase publishable key. Never put a service-role key, database password, JWT signing secret, or other privileged secret in frontend files or GitHub.
@@ -26,11 +26,17 @@ Row Level Security (RLS) remains the actual authorization boundary. The frontend
 9. Demo role switching removed. Only Dashboard, Service Operations, Checklists and Duty Roster are currently exposed; other modules remain disabled until their writes are migrated.
 
 ## Remaining before production
-- Complete end-to-end registration testing with a real email address and verify the approval process from the Department Head Team screen.\n- Finish real-account end-to-end and mobile-browser testing, including all role/permission combinations.
+- Complete end-to-end registration testing with a real email address and verify the approval process from the Department Head Team screen.
+- Finish real-account end-to-end and mobile-browser testing, including all role/permission combinations.
 - Verify every role and workflow with real test accounts.
 - Test the deployed preview in mobile browsers.
 - Review all RLS behavior and error states.
 - Get explicit approval before merging or deploying.
 
-## Self-registration safety\n- `handle_new_user()` explicitly assigns `role = 'worker'` and `is_active = false`; it ignores role, activation and competency values in browser metadata.\n- The registration form collects only full name, email and password. Account activation and role assignment remain Department Head-only operations through the existing protected Team screen.\n- Email confirmation behavior follows the existing Supabase Auth project setting. If confirmation is enabled, applicants must verify their email before sign-in; if disabled, the app immediately signs out the newly created session. In both cases, inactive profiles cannot enter the hub.\n\n## Existing data protection
+## Self-registration safety
+- `handle_new_user()` explicitly assigns `role = 'worker'` and `is_active = false`; it ignores role, activation and competency values in browser metadata.
+- The registration form collects only full name, email and password. Account activation and role assignment remain Department Head-only operations through the existing protected Team screen.
+- Email confirmation behavior follows the existing Supabase Auth project setting. If confirmation is enabled, applicants must verify their email before sign-in; if disabled, the app immediately signs out the newly created session. In both cases, inactive profiles cannot enter the hub.
+
+## Existing data protection
 Do not seed the production database with demo records, reset existing tables, or expose privileged credentials. Existing database records must be preserved.
