@@ -63,9 +63,9 @@
   function assign(fault) {
     if (!canManage(fault) || fault.status !== "Reported") return toast("This fault cannot be assigned by your role", "bad");
     form("Assign maintenance task", [
-      { name: "assignedTo", label: "Assign to", type: "select", options: staff.choices({ electrical: fault.electrical }, "", "Choose worker"), required: true }
+      { name: "assignedTo", label: "Assign to", type: "select", options: staff.choices({ areaId: fault.functionalAreaId, electrical: fault.electrical }, "", "Choose worker"), required: true }
     ], async v => {
-      const problem = staff.problem(v.assignedTo, { electrical: fault.electrical });
+      const problem = staff.problem(v.assignedTo, { areaId: fault.functionalAreaId, electrical: fault.electrical });
       if (problem) return { assignedTo: problem };
       await Hub.repository.call("assign_equipment_maintenance", { p_request_id: fault.id, p_worker_id: v.assignedTo });
       Hub.store.applyRemote("update", "faultReports", Object.assign({}, fault, {
