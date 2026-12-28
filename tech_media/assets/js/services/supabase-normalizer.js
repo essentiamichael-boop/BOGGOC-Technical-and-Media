@@ -59,12 +59,18 @@
     const dutyAssignments = arr(s,"duty_assignments").map(d => ({ id:d.id, serviceId:d.service_id || "", title:d.title, instructions:d.instructions || "",
       assigneeId:d.assigned_to || "", backupAssigneeId:d.backup_worker_id || "", collaboratorIds:[], functionalAreaId:d.functional_area_id,
       dueAt:localDateTime(d.due_at), priority:label(d.priority) || "Normal", status:statusLabel(d.status), needsBackup:!!d.needs_backup, electrical:!!d.electrical, collaboratorIds:d.collaborator_ids || [], note:d.progress_note || "" }));
-    const equipment = arr(s,"equipment").map(e => ({ id:e.id, name:e.name, category:e.category || "Other", brandModel:[e.brand,e.model].filter(Boolean).join(" "),
-      serialNumber:e.serial_number || "", quantity:1, condition:label(e.condition) || "Unknown", operationalStatus:label(e.availability) || "Unknown",
-      location:e.current_location || "", custodianId:"", acquiredAt:e.purchase_date || "", lastInspectionAt:"", notes:e.notes || "" }));
-    const equipmentMovements = arr(s,"equipment_movements").map(m => ({ id:m.id, equipmentId:m.equipment_id, movementType:m.movement_type,
-      issuedTo:m.assigned_to || "", issuedBy:m.requested_by || "", issuedAt:m.created_at || "", expectedReturnAt:"", returnedAt:m.completed_at || "",
-      conditionOnReturn:"", status:m.status }));
+    const equipment = arr(s,"equipment").map(e => ({ id:e.id, name:e.name, category:e.category || "Other",
+      assetCode:e.asset_code || "", brand:e.brand || "", model:e.model || "", brandModel:[e.brand,e.model].filter(Boolean).join(" "),
+      serialNumber:e.serial_number || "", quantity:e.quantity || 1, functionalAreaId:e.functional_area_id || "",
+      condition:label(e.condition) || "Unknown",
+      operationalStatus:({ available:"Available", in_use:"In Use", under_maintenance:"Under Maintenance", missing:"Missing", retired:"Retired" })[e.availability] || label(e.availability),
+      location:e.current_location || "", custodianId:e.custodian_id || "", acquiredAt:e.purchase_date || "",
+      lastInspectionAt:dateOnly(e.last_inspection_date), notes:e.notes || "" }));
+    const equipmentMovements = arr(s,"equipment_movements").map(m => ({ id:m.id, equipmentId:m.equipment_id, movementType:label(m.movement_type),
+      quantity:m.quantity || 1, assignedTo:m.assigned_to || "", issuedTo:m.assigned_to || "", issuedBy:m.requested_by || "",
+      issuedAt:m.created_at || "", expectedReturnAt:localDateTime(m.expected_return_at), returnedAt:m.movement_type === "return" && m.status === "completed" ? m.completed_at || "" : "",
+      conditionOnReturn:label(m.condition_on_return), status:label(m.status), relatedMovementId:m.related_movement_id || "",
+      sourceAreaId:m.source_area_id || "", destinationAreaId:m.destination_area_id || "" }));
     const faultReports = arr(s,"maintenance_requests").map(f => ({ id:f.id, title:f.fault_title, description:f.fault_description || "",
       equipmentId:f.equipment_id || "", systemName:f.system_name || "", location:f.location || "", reportedBy:f.reported_by, reportedAt:f.created_at || "", dueAt:dateOnly(f.due_at),
       priority:({ low:"Low", medium:"Normal", high:"High", critical:"Critical" })[f.severity] || label(f.severity), impact:f.impact || "", assignedTo:f.assigned_to || "", status:statusLabel(f.status), electrical:!!f.requires_electrical_authorisation,
