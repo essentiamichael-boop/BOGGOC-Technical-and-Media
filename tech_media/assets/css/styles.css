@@ -381,3 +381,87 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
 .team-person { display:flex; align-items:center; gap:.6rem; min-width:0; }
 .team-avatar { width:34px; height:34px; border-radius:50%; object-fit:cover; flex:none; border:1px solid var(--line); }
 .team-avatar-fallback { display:inline-flex; align-items:center; justify-content:center; background:var(--surface-alt); color:var(--ink); font-weight:700; }
+
+
+/* ── BOGGOC visual system refresh: presentation only ── */
+:root {
+  --green-950:#102d22; --green-900:#15372a; --green-800:#1b4934;
+  --green-700:#246344; --green-600:#347b56; --green-100:#e8f2eb; --green-50:#f2f8f4;
+  --paper:#f3f6f3; --surface:#fff; --ink:#202923; --grey-600:#6b776f;
+  --line:#e7ece8; --radius:18px;
+  --shadow:0 14px 38px rgba(24,55,39,.075);
+  --shadow-soft:0 7px 22px rgba(24,55,39,.055);
+}
+body { background:radial-gradient(ellipse at 85% 0%,rgba(211,232,218,.42),transparent 34%),var(--paper); color:var(--ink); letter-spacing:-.012em; }
+h1,h2,h3,h4 { letter-spacing:-.035em; }
+h1 { font-size:clamp(1.65rem,2.2vw,2.15rem); font-weight:760; }
+h2 { font-size:1.08rem; font-weight:720; }
+.shell { grid-template-columns:258px minmax(0,1fr); gap:0; }
+.sidebar { background:rgba(255,255,255,.94); color:var(--ink); border-right:1px solid var(--line); padding:28px 17px 22px; box-shadow:8px 0 32px rgba(23,52,37,.025); }
+.brand { gap:13px; margin:0 5px 36px; padding:0 5px 22px; border-bottom:1px solid var(--line); }
+.brand img { width:43px;height:43px;border:0;border-radius:13px;background:var(--green-50);padding:4px; }
+.brand strong { font-size:1rem; font-weight:800; color:var(--green-900); letter-spacing:-.035em; }
+.brand span { color:var(--grey-600); font-size:.73rem; margin-top:3px; }
+.nav { display:grid; gap:7px; }
+.nav a,.nav button { min-height:47px; padding:0 14px; gap:13px; border-radius:13px; color:#68756d; font-weight:580; font-size:.9rem; }
+.nav a:hover,.nav button:hover { background:#f3f7f4; color:var(--green-900); transform:translateX(2px); }
+.nav a[aria-current=page] { background:linear-gradient(110deg,#e8f3eb,#f3f8f4); color:var(--green-900); box-shadow:inset 3px 0 0 var(--green-700); }
+.nav a[aria-current=page]::before { display:none; }
+.nav .icon { width:19px;height:19px;opacity:.9; }
+.account-menu { margin:28px 2px 0; border-top:1px solid var(--line); padding-top:17px; }
+.account-menu summary { display:flex;align-items:center;gap:10px;padding:10px;border-radius:13px;cursor:pointer;list-style:none;font-weight:650;font-size:.84rem; }
+.account-menu summary::-webkit-details-marker {display:none}
+.account-menu summary:hover {background:var(--green-50)}
+.account-role { margin-left:auto;font-size:.68rem;color:var(--grey-600);font-weight:600; }
+.account-menu-panel { padding:10px;display:flex;flex-wrap:wrap;gap:8px;background:#f8faf8;border:1px solid var(--line);border-radius:15px;margin-top:7px; }
+.account-menu-identity {width:100%;display:flex;align-items:center;gap:10px;padding:3px 0 8px}
+.account-menu-name {font-weight:700;margin:0}
+.account-avatar {width:36px;height:36px;border-radius:50%;object-fit:cover}
+.account-avatar-fallback {display:grid;place-items:center;background:var(--green-100);color:var(--green-900);font-weight:800}
+.topbar { margin:20px 28px 0;padding:12px 17px;border:1px solid rgba(224,233,226,.9);border-radius:17px;background:rgba(255,255,255,.88);box-shadow:var(--shadow-soft); }
+main { max-width:1500px;padding:28px 32px 48px; }
+.page-head { align-items:center;margin-bottom:25px; }
+.page-head p {font-size:.9rem;color:var(--grey-600);margin-top:6px}
+.actions {gap:9px}
+.panel { background:rgba(255,255,255,.96);border:1px solid rgba(226,234,228,.92);border-radius:20px;padding:21px 22px;margin-bottom:18px;box-shadow:var(--shadow-soft); }
+.panel > header {margin-bottom:17px}
+.figures {background:transparent;border:0;gap:13px;overflow:visible;margin-bottom:19px}
+.figure {background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:19px 20px;box-shadow:var(--shadow-soft);min-height:112px;transition:transform .22s ease,box-shadow .22s ease}
+.figure strong {font-size:clamp(1.55rem,2vw,2rem);color:var(--green-900);font-weight:780;letter-spacing:-.05em;margin:5px 0}
+.figure span {font-size:.84rem;color:#35443a}
+.figure small {font-size:.75rem;color:var(--grey-600)}
+a.figure:hover {background:linear-gradient(145deg,#fff,var(--green-50));transform:translateY(-3px);box-shadow:0 14px 28px rgba(24,55,39,.09)}
+.grid2 {gap:17px}
+.btn {border-radius:12px;min-height:43px;padding:10px 16px;border-color:#dfe8e1;font-weight:650;box-shadow:0 2px 5px rgba(21,55,42,.025)}
+.btn.primary {background:linear-gradient(120deg,var(--green-700),var(--green-900));border-color:transparent;box-shadow:0 7px 15px rgba(31,77,54,.17)}
+.btn.primary:hover {background:linear-gradient(120deg,var(--green-800),var(--green-950));transform:translateY(-1px)}
+.btn.icon-only {border-radius:12px}
+input,select,textarea {border-color:#dfe7e1;border-radius:11px;min-height:44px;padding:10px 13px}
+input:focus,select:focus,textarea:focus {outline:0;border-color:#7aa98a;box-shadow:0 0 0 4px rgba(52,123,86,.11)}
+.badge {padding:4px 9px;border-radius:999px}
+.notice {border:0;border-radius:14px;padding:14px 16px;background:linear-gradient(110deg,#fff5dd,#fffaf0)}
+.notice.info {background:linear-gradient(110deg,#e6f2e9,#f4f9f5)}
+.notice.danger {background:linear-gradient(110deg,#fbe8e6,#fff7f6)}
+.empty {border:1px dashed #d6e2d9;border-radius:16px;padding:26px;background:#fbfdfb}
+.list > li {padding:13px 2px;border-color:#edf1ee}
+.meter a,.meter i {height:10px;border-radius:99px}
+.table-wrap {border:1px solid var(--line);border-radius:15px;overflow:hidden}
+table {font-size:.88rem}
+th,td {padding:12px 14px;border-color:#edf1ee}
+th {background:#f8faf8}
+dialog {border-radius:22px}
+.dialog-head {padding:17px 20px}
+.dialog-body {padding:20px}
+.login-shell {background:radial-gradient(ellipse at 20% 10%,rgba(213,234,219,.6),transparent 38%),var(--paper)}
+.login-panel {background:var(--surface);padding:clamp(24px,4vw,38px);border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 65px rgba(21,55,42,.11)}
+.login-panel .brand {border:0;margin:0 0 8px;padding:0}
+.login-panel h1 {font-size:2rem}
+@media (prefers-reduced-motion:no-preference) {
+ .panel,.figure,.btn,.nav a,.nav button,.account-menu summary {transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s ease,background-color .22s ease,border-color .22s ease,color .22s ease}
+ .panel:hover {box-shadow:0 12px 30px rgba(24,55,39,.065)}
+ .shell > div > main {animation:boggoc-enter .34s cubic-bezier(.2,.7,.2,1) both}
+ .shell > div > main > .page-head,.shell > div > main > .figures,.shell > div > main > .panel {animation:boggoc-rise .42s cubic-bezier(.2,.7,.2,1) both}
+ @keyframes boggoc-enter {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+ @keyframes boggoc-rise {from{opacity:0;transform:translateY(11px)}to{opacity:1;transform:none}}
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after {scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important} }
