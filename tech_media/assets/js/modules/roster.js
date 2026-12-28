@@ -46,7 +46,7 @@
       const payload = {
         service_id: v.serviceId || null, title: v.title, instructions: v.instructions || null,
         assigned_to: v.assigneeId || null, backup_worker_id: v.backupAssigneeId || null,
-        functional_area_id: v.functionalAreaId, due_at: v.dueAt || null,
+        functional_area_id: v.functionalAreaId, assigned_by: Hub.auth.userId, due_at: v.dueAt || null,
         priority: toDb(v.priority), status: ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[v.status] || "assigned",
         needs_backup: !!v.needsBackup, electrical: !!v.electrical,
         collaborator_ids: v.collaboratorIds || [], progress_note: v.note || null
@@ -71,8 +71,11 @@
     const move = (status) => () => {
       if (!Hub.auth.canUpdateTask(d) || rules.dutyProblems(d).length) return toast(blockedTitle || "Your role cannot change this duty", "bad");
       const dbStatus = ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[status];
-      Hub.repository.update("duty_assignments", d.id, { status: dbStatus, completed_at: status === "Completed" ? new Date().toISOString() : null }).then(() => {
-        Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status }));
+      const saveStatus = Hub.auth.manages(d.functionalAreaId)
+        ? Hub.repository.update("duty_assignments", d.id, { status: dbStatus, completed_at: status === "Completed" ? new Date().toISOString() : null })
+        : Hub.repository.call("update_my_duty_assignment", { p_assignment_id: d.id, p_status: dbStatus });
+      saveStatus.then(() => {
+        Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, { status, completedAt: status === "Completed" ? new Date().toISOString() : null }));
         Hub.store.log(me(), "updated", "duty", d.id, `Marked “${d.title}” ${status}`);
       toast(`${d.title}: ${status}`);
         Hub.app.refresh();
@@ -85,7 +88,8 @@
       if (v.status === "Blocked" && !v.note) return { note: "Say what is blocking this duty." };
       if (invalid && v.status !== d.status && v.status !== "Blocked") return { status: blockedTitle };
       const dbStatus = ({ "Not started":"assigned", "In progress":"in_progress", "Completed":"completed", "Blocked":"blocked", "Cancelled":"cancelled" })[v.status];
-      await Hub.repository.update("duty_assignments", d.id, { status: dbStatus, progress_note: v.note || null });
+      if (Hub.auth.manages(d.functionalAreaId)) await Hub.repository.update("duty_assignments", d.id, { status: dbStatus, progress_note: v.note || null });
+      else await Hub.repository.call("update_my_duty_assignment", { p_assignment_id: d.id, p_status: dbStatus });
       Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, d, v));
       Hub.store.log(me(), "updated", "duty", d.id, `Updated “${d.title}” (${v.status})`);
       toast("Duty updated");
