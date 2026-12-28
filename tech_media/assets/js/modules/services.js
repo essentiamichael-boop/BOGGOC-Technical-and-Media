@@ -78,39 +78,38 @@
           saved = Hub.store.applyRemote("update", "services", Object.assign({}, service, v));
           if (!saved) throw new Error("The service could not be refreshed after saving.");
         } else {
-          const remote = await Hub.repository.insert("services", {
-            title: v.title, service_type: v.type, service_date: v.date,
-            start_time: v.startTime, end_time: v.endTime, venue: v.venue || null,
-            status: toDb(v.status), notes: v.notes || null
+          const template = source && Hub.store.get("checklistTemplates", source);
+          const sourceItems = !source ? [] : template
+            ? Object.entries(template.phases).flatMap(([phase, items]) => items.map(item => Object.assign({}, item, { phase })))
+            : Hub.store.where("checklistItems", item => item.serviceId === source);
+          const checklistPayload = sourceItems.map((item, index) => {
+            const [hh, mm] = v.startTime.split(":").map(Number);
+            const total = Math.min(1439, Math.max(0, hh * 60 + mm + (item.offsetMin || 0)));
+            const time = String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+            const dueAt = template ? v.date + "T" + time : v.date + String(item.dueAt || "").slice(10);
+            return {
+              template_item_id: template ? item.id : item.templateItemId || null,
+              title: item.title, description: item.description || null, phase: item.phase,
+              functional_area_id: item.functionalAreaId || null, assigned_to: null,
+              priority: toDb(item.priority || "Normal"), is_required: item.required !== false,
+              due_at: dueAt ? new Date(dueAt).toISOString() : null, sort_order: item.sortOrder || index
+            };
           });
-          saved = Hub.store.applyRemote("insert", "services", Object.assign({ workerIds: [], report: {} }, v, { id: remote.id }));
-          if (source) {
-            const rows = [];
-            const template = Hub.store.get("checklistTemplates", source);
-            const sourceItems = template
-              ? Object.entries(template.phases).flatMap(([phase, items]) => items.map(i => Object.assign({}, i, { phase })))
-              : Hub.store.where("checklistItems", (i) => i.serviceId === source);
-            for (const item of sourceItems) {
-              const [hh, mm] = saved.startTime.split(":").map(Number);
-              const total = Math.min(1439, Math.max(0, hh * 60 + mm + (item.offsetMin || 0)));
-              const time = String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
-              const dueAt = template ? saved.date + "T" + time : saved.date + String(item.dueAt || "").slice(10);
-              const row = await Hub.repository.insert("service_checklist_items", {
-                service_id: saved.id, template_item_id: template ? item.id : item.templateItemId || null,
-                title: item.title, description: item.description || null, phase: item.phase,
-                functional_area_id: item.functionalAreaId || null, assigned_to: null,
-                status: "not_started", priority: toDb(item.priority || "Normal"),
-                is_required: item.required !== false, due_at: dueAt ? new Date(dueAt).toISOString() : null, progress_note: null,
-                sort_order: item.sortOrder || 0
-              });
-              Hub.store.applyRemote("insert", "checklistItems", {
-                id: row.id, serviceId: saved.id, templateItemId: row.template_item_id, phase: row.phase,
-                title: row.title, description: row.description || "", functionalAreaId: row.functional_area_id,
-                assigneeId: "", status: "Not started", priority: String(row.priority || "normal").replace(/_/g, " ").replace(/^./, x => x.toUpperCase()),
-                required: row.is_required, dueAt: row.due_at, note: "", completedAt: null, completedBy: null
-              });
-            }
-          }
+          const remote = await Hub.repository.call("create_service_with_checklist", {
+            p_title: v.title, p_service_type: v.type, p_service_date: v.date,
+            p_start_time: v.startTime, p_end_time: v.endTime, p_venue: v.venue || null,
+            p_status: toDb(v.status), p_notes: v.notes || null, p_checklist_items: checklistPayload
+          });
+          saved = Hub.store.applyRemote("insert", "services", Object.assign({ workerIds: [], report: {} }, v, { id: remote.service.id }));
+          (remote.checklist_items || []).forEach(row => {
+            Hub.store.applyRemote("insert", "checklistItems", {
+              id: row.id, serviceId: saved.id, templateItemId: row.template_item_id, phase: row.phase,
+              title: row.title, description: row.description || "", functionalAreaId: row.functional_area_id,
+              assigneeId: row.assigned_to || "", priority: String(row.priority || "normal").replace(/_/g, " ").replace(/^./, x => x.toUpperCase()),
+              required: row.is_required, dueAt: row.due_at ? new Date(new Date(row.due_at).getTime() - new Date(row.due_at).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "",
+              status: "Not started", note: row.progress_note || "", completedAt: row.completed_at || null, completedBy: row.completed_by || null
+            });
+          });
         }
         Hub.store.log(me(), service ? "updated" : "created", "service", saved.id, `${service ? "Updated" : "Created"} service “${saved.title}”`);
         if (warning) Hub.store.log(me(), "override", "service", saved.id, `Override: marked “${saved.title}” ${saved.status} with ${warning.short}`);
