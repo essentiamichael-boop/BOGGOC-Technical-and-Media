@@ -34,6 +34,8 @@
     "archive_announcement",
     "create_announcement",
     "create_training_program",
+    "cancel_training_program",
+    "complete_training_program",
     "edit_announcement",
     "edit_training_program",
     "mark_announcement_as_read",
