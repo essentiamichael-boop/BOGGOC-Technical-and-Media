@@ -191,3 +191,81 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
   .login-shell { padding: var(--s3); }
   .account-name { white-space: normal; }
 }
+
+.notice[hidden] { display: none; }
+
+/* Restrained motion pass: quick feedback, no layout-changing effects. */
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .nav a, .nav button, .bottom-nav a, .bottom-nav button,
+  .tabs a, .tabs button, .figure, .tick {
+    transition: color .18s ease, background-color .18s ease, border-color .18s ease,
+      box-shadow .18s ease, transform .18s ease, opacity .18s ease;
+  }
+  .btn:not(:disabled):active, .tick:not(:disabled):active {
+    transform: translateY(1px) scale(.985);
+  }
+  .nav a, .nav button, .bottom-nav a, .bottom-nav button { position: relative; }
+  .nav a::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--amber-500);
+    transform: scaleY(0);
+    transform-origin: center;
+    transition: transform .2s ease;
+  }
+  .nav a[aria-current=page]::before { transform: scaleY(1); }
+  .nav a .icon, .bottom-nav a .icon, .bottom-nav button .icon {
+    transition: transform .2s ease, opacity .2s ease;
+  }
+  .nav a:hover .icon, .bottom-nav a:hover .icon, .bottom-nav button:hover .icon {
+    transform: translateY(-1px);
+  }
+  .bottom-nav a[aria-current=page] .icon { transform: translateY(-2px); }
+  .shell > div > main { animation: hub-page-in .22s ease-out both; }
+  .shell > div > main > .page-head,
+  .shell > div > main > .figures,
+  .shell > div > main > .panel {
+    animation: hub-panel-in .24s ease-out both;
+  }
+  .shell > div > main > .panel:nth-of-type(2) { animation-delay: 25ms; }
+  .shell > div > main > .panel:nth-of-type(3) { animation-delay: 45ms; }
+  .shell > div > main > .panel:nth-of-type(4) { animation-delay: 65ms; }
+  .login-panel { animation: hub-panel-in .24s ease-out both; }
+  @keyframes hub-page-in {
+    from { opacity: .82; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes hub-panel-in {
+    from { opacity: .88; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar .nav a[aria-current="page"],
+  .bottom-nav [aria-current="page"] {
+    view-transition-name: hub-active-navigation;
+  }
+  ::view-transition-group(hub-active-navigation) {
+    animation-duration: .22s;
+    animation-timing-function: cubic-bezier(.2, .75, .25, 1);
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: .2s;
+    animation-timing-function: ease-out;
+  }
+}

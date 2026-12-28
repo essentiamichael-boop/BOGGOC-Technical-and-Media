@@ -1,12 +1,12 @@
 /* Real Supabase Auth/session service.
-   This module does not replace the demo auth layer until the production UI/data
-   adapter is ready. It never trusts role data from browser storage or metadata. */
+   Roles and account activation are always read from the protected profile row. */
 (function () {
   const hub = window.Hub = window.Hub || {};
   let current = null;
   let profile = null;
   let listener = null;
   let started = false;
+  let signupInProgress = false;
 
   function client() {
     if (!hub.supabaseReady || !hub.supabase) {
@@ -23,7 +23,7 @@
       .maybeSingle();
     if (error) throw error;
     if (!data) throw new Error("This account is not set up for BOGGOC Hub. Contact the Department Head.");
-    if (!data.is_active) throw new Error("This account is inactive. Contact the Department Head.");
+    if (!data.is_active) throw new Error("Your application is awaiting Department Head approval. You cannot sign in yet.");
     return Object.freeze({
       id: data.id,
       fullName: data.full_name,
@@ -40,7 +40,6 @@
       profile = await loadProfile(session.user.id);
       return profile;
     } catch (error) {
-      // Do not leave a valid Supabase session running for an inactive/unprovisioned profile.
       await client().auth.signOut();
       current = null;
       profile = null;
@@ -57,7 +56,7 @@
       if (error) throw error;
       const resolved = await resolveSession(data.session);
       const subscription = sb.auth.onAuthStateChange((_event, session) => {
-        // Supabase recommends keeping this callback synchronous; defer profile I/O.
+        if (signupInProgress) return;
         Promise.resolve().then(() => resolveSession(session)).then((p) => {
           if (listener) listener(p);
         }).catch((e) => {
@@ -79,6 +78,34 @@
       });
       if (error) throw new Error("Sign-in failed. Check your details and try again.");
       return resolveSession(data.session);
+    },
+    async signUp(fullName, email, password) {
+      const cleanName = String(fullName || "").trim().replace(/\s+/g, " ");
+      const cleanEmail = String(email || "").trim().toLowerCase();
+      if (cleanName.length < 2) throw new Error("Enter your full name.");
+      if (!cleanEmail) throw new Error("Enter your email address.");
+      if (String(password || "").length < 8) throw new Error("Use a password with at least 8 characters.");
+      signupInProgress = true;
+      try {
+        const { data, error } = await client().auth.signUp({
+          email: cleanEmail,
+          password: String(password),
+          options: { data: { full_name: cleanName } }
+        });
+        if (error) throw new Error(error.message || "Registration could not be completed. Please try again.");
+        // If email confirmation is disabled, Supabase may return a session.
+        // New profiles are inactive at the database trigger, so end that session
+        // before the user can reach any protected screen.
+        if (data.session) {
+          const { error: signOutError } = await client().auth.signOut();
+          if (signOutError) throw new Error("Your application was created, but sign-out did not complete. Please reload before signing in.");
+        }
+        current = null;
+        profile = null;
+        return { emailConfirmationRequired: !data.session, userCreated: !!data.user };
+      } finally {
+        signupInProgress = false;
+      }
     },
     async signOut() {
       const { error } = await client().auth.signOut();

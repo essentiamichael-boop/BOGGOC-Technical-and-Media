@@ -115,7 +115,7 @@
         button("Assign area", () => areaForm(worker), { kind: "small" }),
         button(worker.electricalAuthorised ? "Revoke electrical competency" : "Approve electrical competency", () => electricalCompetency(worker), { kind: "small" })
       ]),
-      notice("New accounts must first be invited in Supabase Authentication. Once they sign in and their profile is created, they will appear in this directory.", "info"),
+      notice("People can now submit a registration from the sign-in page. New registrations are created as inactive Department Workers and must be approved here before they can access the hub.", "info"),
       h("div", { class: "grid2" },
         panel("Account", facts([
           ["Role", worker.role], ["Status", worker.active ? "Active" : "Inactive"],
@@ -154,7 +154,7 @@
     }
     return [
       pageHead("Team", "Manage existing accounts, role access, approved functional areas and competencies."),
-      notice("To add a new person, invite them through Supabase Authentication first. This screen does not create passwords or expose privileged authentication credentials.", "info"),
+      notice("New applicants appear here as inactive Department Workers. Review their details, then use Manage access to activate an approved account and assign the appropriate role. This screen never creates or exposes passwords.", "info"),
       filtered([
         { key: "q", label: "Search name or competency" },
         { key: "area", label: "Functional area", type: "select", options: options.areas("All areas") },

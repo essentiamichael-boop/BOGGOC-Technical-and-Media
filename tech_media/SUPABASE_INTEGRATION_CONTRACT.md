@@ -11,7 +11,7 @@ This document is the implementation contract for connecting the existing `tech_m
 - Never read a role from localStorage, URL parameters, user metadata, or a form. Role comes from the protected profile row.
 - Never allow the client to promote itself, reactivate itself, or change its own email/role. Existing trigger and RLS controls are authoritative.
 - Sign out must clear the UI's in-memory user state. Supabase handles token persistence/refresh.
-- Do not create accounts or change passwords from frontend code. Account invitation/password recovery is a separate admin process.
+- Public self-registration may create an Auth account, but the database trigger must assign the fixed `worker` role and `is_active = false`. Never accept role, activation, competency or area membership from browser metadata. Password recovery and privileged account changes remain separate protected flows.
 
 Three existing profile rows currently correspond to Auth users. They are placeholder profile names ("New Worker") and should be corrected by an authorised Department Head or a controlled account onboarding flow before normal staff use. Do not infer or expose passwords.
 
@@ -100,7 +100,7 @@ The branch `supabase-backend-integration` currently includes:
 - Live database operations for services, service checklist items, checklist templates and duty assignments.
 - Atomic RPCs for service creation with checklist rows, service date rescheduling and checklist template creation.
 - Worker task updates routed through active-account and assignment-checked RPCs.
-- The UI exposes Dashboard, Service Operations, Checklists, Duty Roster, Attendance, Training, Announcements, Equipment, Maintenance/Faults, Reports, Settings and Department Head administration of existing team profiles. New account invitations are still performed through Supabase Authentication rather than the browser app.
+- The UI exposes Dashboard, Service Operations, Checklists, Duty Roster, Attendance, Training, Announcements, Equipment, Maintenance/Faults, Reports, Settings and Department Head administration of team profiles. Public self-registration creates inactive Worker profiles; Department Head approval is required before access.
 - The database has no critical security findings and no performance warnings at the last check. This does not replace real-account end-to-end testing.
 
 This branch is not deployed or merged. Before production use, test every role with real accounts on desktop and mobile, confirm all RLS denial paths, and decide whether to add an in-app invitation service. Equipment transfer requests and the old technical-requirements tracker are not exposed in this staged version.
