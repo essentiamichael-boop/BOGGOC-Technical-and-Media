@@ -41,6 +41,7 @@ window.Hub = window.Hub || {};
         throw error;
       });
     },
+    clearRemote() { db = null; remoteMode = false; },
     get remote() { return remoteMode; },
     get persistent() { return remoteMode; },
     applyRemote,
