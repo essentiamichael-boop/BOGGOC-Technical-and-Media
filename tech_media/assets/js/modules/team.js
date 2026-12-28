@@ -69,11 +69,11 @@
   }
 
   function electricalCompetency(worker) {
-    const row = competencies(worker.id).find(c => c.competency_code === "electrical_work");
-    if (row) {
+    const existing = Hub.store.where("profile_competencies", row => row.profile_id === worker.id && row.competency_code === "electrical_work")[0];
+    if (existing && existing.approval_status === "approved") {
       confirm("Revoke electrical competency", `Revoke approved electrical-work competency for ${worker.fullName}?`, "Revoke", async () => {
-        await Hub.repository.remove("profile_competencies", row.id);
-        Hub.store.applyRemote("delete", "profile_competencies", row);
+        await Hub.repository.remove("profile_competencies", existing.id);
+        Hub.store.applyRemote("delete", "profile_competencies", existing);
         updateLocalProfile(worker.id, {
           skills: worker.skills.filter(code => code !== "electrical_work"),
           electricalAuthorised: false
@@ -83,14 +83,18 @@
       return;
     }
     confirm("Approve electrical competency", `Confirm that ${worker.fullName} has been assessed and authorised for electrical work?`, "Approve competency", async () => {
-      const remote = await Hub.repository.insert("profile_competencies", {
-        profile_id: worker.id, competency_code: "electrical_work",
+      const payload = {
         approval_status: "approved", approved_by: me(), approved_at: new Date().toISOString(),
         notes: "Approved by Department Head"
-      });
-      Hub.store.applyRemote("insert", "profile_competencies", remote);
+      };
+      let remote;
+      if (existing) remote = await Hub.repository.update("profile_competencies", existing.id, payload);
+      else remote = await Hub.repository.insert("profile_competencies", Object.assign({
+        profile_id: worker.id, competency_code: "electrical_work"
+      }, payload));
+      Hub.store.applyRemote(existing ? "update" : "insert", "profile_competencies", remote);
       updateLocalProfile(worker.id, {
-        skills: (worker.skills || []).concat("electrical_work"),
+        skills: Array.from(new Set((worker.skills || []).concat("electrical_work"))),
         electricalAuthorised: true
       });
       toast("Electrical competency approved");
