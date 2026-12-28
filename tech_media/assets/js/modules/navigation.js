@@ -34,7 +34,7 @@
   Hub.navigation = {
     build(current, content) {
       const settings = Hub.store.settings;
-      const drawer = h("nav", { class: "drawer nav", id: "drawer", "aria-label": "All sections" }, items(current));
+      const drawer = h("nav", { class: "drawer nav", id: "drawer", "aria-label": "All sections" }, items(current), accountBar());
       return h("div", { class: "shell" },
         h("aside", { class: "sidebar" },
           h("div", { class: "brand" }, h("img", { src: "assets/images/logo-placeholder.svg", alt: "Logo placeholder" }),
