@@ -64,9 +64,16 @@
 
   async function readTable(name) {
     if (!TABLES.includes(name)) throw new Error("This data source is not enabled.");
-    const { data, error } = await db().from(name).select("*");
-    if (error) throw error;
-    return data || [];
+    const rows = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await db().from(name).select("*")
+        .order("id", { ascending: true }).range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < pageSize) break;
+    }
+    return rows;
   }
 
   hub.repository = Object.freeze({
@@ -74,7 +81,11 @@
     rpcs: RPCS,
     async loadSnapshot() {
       // Fail as a unit: never render a partial snapshot as if it were complete.
-      const entries = await Promise.all(TABLES.map(async (name) => [name, await readTable(name)]));
+      const entries = [];
+      for (let index = 0; index < TABLES.length; index += 5) {
+        const batch = TABLES.slice(index, index + 5);
+        entries.push(...await Promise.all(batch.map(async name => [name, await readTable(name)])));
+      }
       return Object.freeze(Object.fromEntries(entries));
     },
     async read(name) {
