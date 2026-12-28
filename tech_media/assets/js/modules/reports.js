@@ -13,7 +13,7 @@
 
   Hub.forms.report = function (preset) {
     const p = preset || {};
-    const areas = options.areas(Hub.auth.isHead() ? "Department-wide" : "").filter(([id]) => !id || Hub.auth.isHead() || Hub.auth.manages(id));
+    const areas = options.areas(Hub.auth.isHead() ? "Department-wide" : "").filter(([id]) => !id || Hub.auth.isHead() || Hub.auth.manages(id) || (Hub.auth.user && Hub.auth.user.functionalAreaIds.includes(id)));
     form("Submit department report", [
       { name: "title", label: "Report title", value: p.title, required: true, wide: true },
       { name: "type", label: "Report type", type: "select", options: TYPES, value: p.type || "general" },
