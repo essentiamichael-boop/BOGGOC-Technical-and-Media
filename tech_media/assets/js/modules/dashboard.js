@@ -98,7 +98,8 @@
         const focusItems = focus ? items.filter((i) => i.serviceId === focus.id) : [];
         const counts = statusCounts(items);
         const scheduled = new Set(focus ? rules.scheduledIds(focus.id) : []);
-        const recorded = focus ? Hub.store.where("attendance", (a) => a.eventId === focus.id && a.status !== "Not Recorded").length : 0;
+        const sessionIds = focus ? Hub.store.where("attendanceSessions", session => session.serviceId === focus.id).map(session => session.id) : [];
+        const recorded = focus ? Hub.store.where("attendance", a => sessionIds.includes(a.eventId) && a.status !== "Not Recorded").length : 0;
         const chosen = f.service && Hub.store.get("services", f.service);
         const faultAreas = (x) => (Hub.store.get("users", x.assignedTo) || { functionalAreaIds: [] }).functionalAreaIds;
         const faults = Hub.store.where("faultReports", (x) => rules.isOpenFault(x) && (!f.area || faultAreas(x).includes(f.area)) &&
