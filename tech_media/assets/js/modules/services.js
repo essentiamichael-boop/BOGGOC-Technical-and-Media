@@ -59,25 +59,22 @@
             start_time: v.startTime, end_time: v.endTime, venue: v.venue || null,
             status: toDb(v.status), notes: v.notes || null
           };
-          // Keep the related due dates aligned with a moved service date.
+          await Hub.repository.call("update_service_with_reschedule", {
+            p_service_id: service.id, p_title: v.title, p_service_type: v.type,
+            p_service_date: v.date, p_start_time: v.startTime, p_end_time: v.endTime,
+            p_venue: v.venue || null, p_status: toDb(v.status), p_notes: v.notes || null
+          });
           if (v.date !== service.date) {
             const moved = Math.round((new Date(v.date + "T12:00") - new Date(service.date + "T12:00")) / 86400000);
-            const checklist = Hub.store.where("checklistItems", (i) => i.serviceId === service.id && i.dueAt);
-            const duties = Hub.store.where("dutyAssignments", (d) => d.serviceId === service.id && !rules.isDone(d) && d.dueAt);
-            for (const item of checklist) {
-              const nextDue = v.date + item.dueAt.slice(10);
-              await Hub.repository.update("service_checklist_items", item.id, { due_at: new Date(nextDue).toISOString() });
-              Hub.store.applyRemote("update", "checklistItems", Object.assign({}, item, { dueAt: nextDue }));
-            }
-            for (const duty of duties) {
+            Hub.store.where("checklistItems", i => i.serviceId === service.id && i.dueAt).forEach(item => {
+              Hub.store.applyRemote("update", "checklistItems", Object.assign({}, item, { dueAt: v.date + item.dueAt.slice(10) }));
+            });
+            Hub.store.where("dutyAssignments", d => d.serviceId === service.id && !rules.isDone(d) && d.dueAt).forEach(duty => {
               const day = new Date(duty.dueAt.slice(0, 10) + "T12:00");
               day.setDate(day.getDate() + moved);
-              const nextDue = day.toISOString().slice(0, 10) + duty.dueAt.slice(10);
-              await Hub.repository.update("duty_assignments", duty.id, { due_at: nextDue });
-              Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, duty, { dueAt: nextDue }));
-            }
+              Hub.store.applyRemote("update", "dutyAssignments", Object.assign({}, duty, { dueAt: day.toISOString().slice(0, 10) + duty.dueAt.slice(10) }));
+            });
           }
-          const remote = await Hub.repository.update("services", service.id, patch);
           saved = Hub.store.applyRemote("update", "services", Object.assign({}, service, v));
           if (!saved) throw new Error("The service could not be refreshed after saving.");
         } else {
