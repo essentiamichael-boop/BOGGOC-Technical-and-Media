@@ -7,22 +7,29 @@
   const me = () => Hub.auth.userId;
   const log = (action, item, summary) => Hub.store.log(me(), action, "checklist", item.serviceId, summary);
 
-  function copyInto(service, sourceId) {
+  async function copyInto(service, sourceId) {
     const template = Hub.store.get("checklistTemplates", sourceId);
     const [hh, mm] = service.startTime.split(":").map(Number);
-    const base = { serviceId: service.id, status: "Not started", note: "", completedAt: null, completedBy: null };
-    if (template) {
-      Object.entries(template.phases).forEach(([phase, items]) => items.forEach((t) => {
-        const total = Math.min(1439, Math.max(0, hh * 60 + mm + (t.offsetMin || 0)));
-        const time = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-        Hub.store.insert("checklistItems", "item", Object.assign({}, base, { templateItemId: t.id, phase, title: t.title, description: t.description, functionalAreaId: t.functionalAreaId, priority: t.priority, required: t.required, assigneeId: "", dueAt: `${service.date}T${time}` }));
-      }));
-    } else {
-      Hub.store.where("checklistItems", (i) => i.serviceId === sourceId).forEach((i) => {
-        const copy = Object.assign({}, i, base, { dueAt: service.date + i.dueAt.slice(10) });
-        if (staff.problem(copy.assigneeId, { areaId: copy.functionalAreaId })) copy.assigneeId = "";
-        delete copy.id;
-        Hub.store.insert("checklistItems", "item", copy);
+    const sourceItems = template
+      ? Object.entries(template.phases).flatMap(([phase, items]) => items.map(item => Object.assign({}, item, { phase })))
+      : Hub.store.where("checklistItems", item => item.serviceId === sourceId);
+    for (const item of sourceItems) {
+      const total = Math.min(1439, Math.max(0, hh * 60 + mm + (item.offsetMin || 0)));
+      const time = String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+      const dueAt = template ? service.date + "T" + time : service.date + String(item.dueAt || "").slice(10);
+      const assigneeId = staff.problem(item.assigneeId, { areaId: item.functionalAreaId }) ? "" : item.assigneeId || "";
+      const remote = await Hub.repository.insert("service_checklist_items", {
+        service_id: service.id, template_item_id: item.templateItemId || item.id || null,
+        title: item.title, description: item.description || null, phase: item.phase,
+        functional_area_id: item.functionalAreaId || null, assigned_to: assigneeId || null,
+        status: "not_started", priority: String(item.priority || "Normal").toLowerCase(),
+        is_required: item.required !== false, due_at: dueAt, progress_note: null, sort_order: item.sortOrder || 0
+      });
+      Hub.store.applyRemote("insert", "checklistItems", {
+        id: remote.id, serviceId: service.id, templateItemId: remote.template_item_id, phase: remote.phase,
+        title: remote.title, description: remote.description || "", functionalAreaId: remote.functional_area_id,
+        assigneeId: remote.assigned_to || "", priority: String(remote.priority || "normal").replace(/_/g, " ").replace(/^./, x => x.toUpperCase()),
+        required: remote.is_required, dueAt: remote.due_at, status: "Not started", note: "", completedAt: null, completedBy: null
       });
     }
   }
@@ -130,13 +137,25 @@
       const sources = Hub.store.where("checklistTemplates", (t) => t.active).map((t) => [t.id, "Template: " + t.name])
         .concat(options.services().filter(([id]) => id !== service.id && Hub.store.where("checklistItems", (i) => i.serviceId === id).length));
       form("Copy a checklist", [{ name: "source", label: "Copy checks from", type: "select", options: sources, required: true, wide: true, hint: "Checks are added as Not started. You can edit or remove them before use." }],
-        (v) => { copyInto(service, v.source); toast("Checklist copied"); }, "Copy checklist");
+        async (v) => { await copyInto(service, v.source); toast("Checklist copied"); }, "Copy checklist");
     };
-    const saveTemplate = () => form("Save as template", [{ name: "name", label: "Template name", required: true, wide: true }], (v) => {
+    const saveTemplate = () => form("Save as template", [{ name: "name", label: "Template name", required: true, wide: true }], async (v) => {
       const start = new Date(`${service.date}T${service.startTime}`);
       const phases = {};
-      Object.keys(PHASES).forEach((p) => { phases[p] = all.filter((i) => i.phase === p).map((i) => ({ id: "tpl_" + i.id, title: i.title, description: i.description, functionalAreaId: i.functionalAreaId, priority: i.priority, required: i.required, offsetMin: Math.round((new Date(i.dueAt) - start) / 60000) })); });
-      Hub.store.insert("checklistTemplates", "tpl", { name: v.name, serviceType: service.type, phases, active: true });
+      Object.keys(PHASES).forEach((p) => { phases[p] = all.filter((i) => i.phase === p).map((i) => ({ title: i.title, description: i.description, functionalAreaId: i.functionalAreaId, priority: i.priority, required: i.required, offsetMin: Math.round((new Date(i.dueAt) - start) / 60000) })); });
+      const remote = await Hub.repository.insert("checklist_templates", { name: v.name, description: `Template saved from ${service.title}`, is_active: true });
+      const savedPhases = { before: [], during: [], after: [] };
+      for (const phase of Object.keys(PHASES)) {
+        for (const item of phases[phase]) {
+          const row = await Hub.repository.insert("checklist_template_items", {
+            template_id: remote.id, title: item.title, description: item.description || null, phase,
+            functional_area_id: item.functionalAreaId || null, priority: String(item.priority || "Normal").toLowerCase(),
+            is_required: item.required !== false, sort_order: savedPhases[phase].length
+          });
+          savedPhases[phase].push(Object.assign({}, item, { id: row.id }));
+        }
+      }
+      Hub.store.applyRemote("insert", "checklistTemplates", { id: remote.id, name: remote.name, serviceType: service.type, phases: savedPhases, active: true });
       toast("Template saved");
     });
     const c = statusCounts(all);
