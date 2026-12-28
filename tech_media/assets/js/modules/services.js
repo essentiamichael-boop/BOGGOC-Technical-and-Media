@@ -190,13 +190,7 @@
     const duties = Hub.store.where("dutyAssignments", (d) => d.serviceId === s.id);
     return [
       panel("Duties for this service", Hub.roster.table(duties), Hub.auth.isLeader() && button("Assign Duty", () => Hub.forms.duty(null, { serviceId: s.id }), { kind: "small primary" })),
-      Hub.auth.isHead() && panel("Other scheduled workers", [
-        h("p", null, (s.workerIds || []).map(names.user).join(", ") || "None added."),
-        button("Edit list", () => form("Scheduled workers", [{ name: "workerIds", label: "Scheduled for this service (in addition to duty owners)", type: "multi", options: staff.choices({}, s.workerIds), value: s.workerIds }],
-          (v) => {
-            if (v.workerIds.some((id) => !(s.workerIds || []).includes(id) && !staff.active(id))) return { workerIds: "Inactive or missing workers cannot be newly added." };
-            Hub.store.update("services", s.id, v); toast("Roster saved");
-          }), { kind: "small" })])
+
     ];
   }
 
