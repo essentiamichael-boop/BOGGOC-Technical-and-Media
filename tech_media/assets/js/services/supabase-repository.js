@@ -113,6 +113,17 @@
       if (!data) throw new Error("The record was not found or you do not have permission to update it.");
       return data;
     },
+    async updateMyProfile(patch) {
+      const allowed = ["full_name", "avatar_url"];
+      if (!patch || Object.keys(patch).length === 0 || Object.keys(patch).some(key => !allowed.includes(key))) {
+        throw new Error("Only your display name and profile picture can be changed here.");
+      }
+      const id = Hub.auth.userId;
+      const { data, error } = await db().from("profiles").update(patch)
+        .eq("id", id).select("id,full_name,role,is_active,avatar_url").single();
+      if (error) throw error;
+      return data;
+    },
     async updateProfile(id, patch) {
       const allowed = ["role", "is_active"];
       if (!patch || Object.keys(patch).some(key => !allowed.includes(key))) {
