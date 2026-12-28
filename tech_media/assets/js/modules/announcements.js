@@ -2,8 +2,6 @@
 (function () {
   const { h, badge, button, link, fmt, names, options, panel, pageHead, list, facts, form, confirm, toast, empty } = Hub.ui;
   const CATEGORIES = ["General", "Service Instructions", "Training", "Equipment", "Safety", "Programme Coordination"];
-  const REQ_STATUS = ["Received", "Under Review", "Confirmed", "Needs Clarification"];
-  const REQ_FIELDS = [["duration", "Duration"], ["expectedAttendance", "Expected attendance"], ["microphones", "Microphones / instruments"], ["projection", "Projection"], ["media", "Videos / slides"], ["lighting", "Lighting"], ["photography", "Photography / video"], ["livestream", "Livestreaming, if available"], ["power", "Power / equipment needs"]];
   const me = () => Hub.auth.userId;
   let tab = "notices";
   let category = "";
@@ -57,38 +55,6 @@
       toast("Announcement published");
     }, "Publish announcement");
   };
-
-  function requirementForm(record, programmeId) {
-    const r = record || { programmeId: programmeId || "", status: "Received", requirements: {} };
-    form(record ? "Edit requirements" : "Add technical requirements", [
-      { name: "programmeId", label: "Programme / service", type: "select", options: options.services("Choose a programme"), value: r.programmeId, required: true, wide: true, hint: "The date comes from the programme. Create it in Service Operations first." },
-      { name: "requestedBy", label: "Contact person", value: r.requestedBy, required: true },
-      { name: "status", label: "Status", type: "select", options: options.list(REQ_STATUS), value: r.status },
-      ...REQ_FIELDS.map(([k, l]) => ({ name: k, label: l, value: r.requirements[k] })),
-      { name: "notes", label: "Notes", type: "textarea", value: r.notes }
-    ], (v) => {
-      if (!Hub.store.get("services", v.programmeId)) return { programmeId: "That programme no longer exists." };
-      const clash = Hub.store.where("technicalRequirements", (x) => x.programmeId === v.programmeId && (!record || x.id !== record.id));
-      if (clash.length) return { programmeId: "This programme already has requirements. Edit that record instead." };
-      const requirements = {};
-      REQ_FIELDS.forEach(([k]) => { requirements[k] = v[k]; delete v[k]; });
-      const data = Object.assign(v, { requirements });
-      const saved = record ? Hub.store.update("technicalRequirements", record.id, data) : Hub.store.insert("technicalRequirements", "req", data);
-      Hub.store.log(me(), "saved", "requirement", saved.id, `Requirements for ${names.service(saved.programmeId)}: ${saved.status}`);
-      toast("Requirements saved");
-    }, "Save requirements");
-  }
-
-  function requirementsPanel(programmeId) {
-    const records = Hub.store.where("technicalRequirements", (r) => !programmeId || r.programmeId === programmeId);
-    const leader = Hub.auth.isLeader();
-    return [
-      leader && h("p", null, button("Add requirements", () => requirementForm(null, programmeId), { kind: "primary", icon: "plus" })),
-      records.length ? records.map((r) => panel(names.service(r.programmeId), facts([["Contact person", r.requestedBy]].concat(REQ_FIELDS.map(([k, l]) => [l, r.requirements[k] || ""]), [["Notes", r.notes]])),
-        h("div", { class: "actions" }, badge(r.status), leader && button("Edit", () => requirementForm(r), { kind: "small" })))) : empty("No technical requirements recorded.")
-    ];
-  }
-  Hub.requirements = { panel: requirementsPanel };
 
   function notices() {
     const today = Hub.store.today();
