@@ -109,8 +109,11 @@
     const can = auth.canUpdateTask(item);
     const supervisor = auth.manages(item.functionalAreaId);
     const done = item.status === "Completed";
-    const status = select(STATUSES.filter((s) => s !== "Not applicable" || supervisor || item.status === s).map((s) => [s, s]), item.status,
-      { id: "status-" + item.id, "aria-label": "Status of " + item.title, disabled: !can || (item.status === "Not applicable" && !supervisor) });
+    const allowedStatuses = supervisor ? STATUSES : item.status === "Not started" ? ["Not started", "In progress", "Blocked"]
+      : item.status === "In progress" ? ["In progress", "Completed", "Blocked"]
+      : item.status === "Blocked" ? ["Blocked", "In progress"] : [item.status];
+    const status = select(allowedStatuses.map((s) => [s, s]), item.status,
+      { id: "status-" + item.id, "aria-label": "Status of " + item.title, disabled: !can });
     status.addEventListener("change", () => {
       const next = status.value;
       status.value = item.status;
@@ -118,7 +121,7 @@
       else setStatus(item, next);
     });
     return h("div", { class: "check-item" + (rules.needsAttention(item) ? " flagged" : ""), id: item.id },
-      h("button", { type: "button", class: "tick", id: "tick-" + item.id, "aria-pressed": String(done), disabled: !can || item.status === "Not applicable",
+      h("button", { type: "button", class: "tick", id: "tick-" + item.id, "aria-pressed": String(done), disabled: !can || item.status === "Not applicable" || (!supervisor && item.status !== "In progress"),
         "aria-label": `${done ? "Reverse completion of" : "Mark complete:"} ${item.title}`, onclick: () => setStatus(item, done ? "Not started" : "Completed") }, done ? icon("check") : null),
       h("div", null,
         h("h3", null, item.title),
