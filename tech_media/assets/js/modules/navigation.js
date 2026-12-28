@@ -13,10 +13,10 @@
 
   function bottomBar(current, drawer) {
     const primary = ["dashboard", "services", "roster", "faults", "reports"].filter((k) => Hub.auth.canSee(k)).slice(0, 4);
-    const more = h("button", { type: "button", "aria-label": "More sections", title: "More sections", "aria-expanded": "false", "aria-controls": "drawer", "aria-current": primary.includes(current) ? null : "page" }, icon("more"));
+    const more = h("button", { type: "button", "aria-expanded": "false", "aria-controls": "drawer", "aria-current": primary.includes(current) ? null : "page" }, icon("more"), "More");
     more.addEventListener("click", () => more.setAttribute("aria-expanded", String(drawer.classList.toggle("open"))));
     return h("nav", { class: "bottom-nav", "aria-label": "Main" },
-      primary.map((k) => h("a", { href: "#/" + k, "aria-label": SHORT[k], title: SHORT[k], "aria-current": k === current ? "page" : null }, icon(k))), more);
+      primary.map((k) => h("a", { href: "#/" + k, "aria-current": k === current ? "page" : null }, icon(k), SHORT[k])), more);
   }
 
   function accountBar() {
