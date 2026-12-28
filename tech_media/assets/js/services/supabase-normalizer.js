@@ -6,6 +6,7 @@
   const arr = (s, key) => Array.isArray(s[key]) ? s[key] : [];
   const dateOnly = (v) => v ? String(v).slice(0, 10) : "";
   const timeOnly = (v) => v ? String(v).slice(0, 5) : "";
+  const localDateTime = (v) => { if (!v) return ""; const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v).slice(0, 16) : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   const label = (v) => String(v || "").split("_").map(x => x ? x[0].toUpperCase() + x.slice(1) : "").join(" ");
   const roleLabel = (v) => ({ department_head:"Department Head", team_leader:"Team Leader / Supervisor", worker:"Department Worker", church_leadership:"Read-only Church Leadership" }[v] || label(v));
   const statusLabel = (v) => ({ assigned:"Not started", accepted:"Accepted", not_started:"Not started", in_progress:"In progress", not_applicable:"Not applicable", in_preparation:"In Preparation", daily_operations:"Daily Operations", weekly_report:"Weekly Report", service_readiness:"Service Readiness" }[v] || label(v));
@@ -53,11 +54,11 @@
     });
     const checklistItems = arr(s,"service_checklist_items").map(i => ({ id:i.id, serviceId:i.service_id, templateItemId:i.template_item_id,
       phase:i.phase, title:i.title, description:i.description || "", functionalAreaId:i.functional_area_id, assigneeId:i.assigned_to || "",
-      priority:label(i.priority) || "Normal", required:!!i.is_required, dueAt:i.due_at || "", status:statusLabel(i.status), note:i.progress_note || "",
+      priority:label(i.priority) || "Normal", required:!!i.is_required, dueAt:localDateTime(i.due_at), status:statusLabel(i.status), note:i.progress_note || "",
       completedAt:i.completed_at || "", completedBy:i.completed_by || "" }));
     const dutyAssignments = arr(s,"duty_assignments").map(d => ({ id:d.id, serviceId:d.service_id || "", title:d.title, instructions:d.instructions || "",
       assigneeId:d.assigned_to || "", backupAssigneeId:d.backup_worker_id || "", collaboratorIds:[], functionalAreaId:d.functional_area_id,
-      dueAt:d.due_at || "", priority:label(d.priority) || "Normal", status:statusLabel(d.status), needsBackup:!!d.needs_backup, electrical:!!d.electrical, collaboratorIds:d.collaborator_ids || [], note:d.progress_note || "" }));
+      dueAt:localDateTime(d.due_at), priority:label(d.priority) || "Normal", status:statusLabel(d.status), needsBackup:!!d.needs_backup, electrical:!!d.electrical, collaboratorIds:d.collaborator_ids || [], note:d.progress_note || "" }));
     const equipment = arr(s,"equipment").map(e => ({ id:e.id, name:e.name, category:e.category || "Other", brandModel:[e.brand,e.model].filter(Boolean).join(" "),
       serialNumber:e.serial_number || "", quantity:1, condition:label(e.condition) || "Unknown", operationalStatus:label(e.availability) || "Unknown",
       location:e.current_location || "", custodianId:"", acquiredAt:e.purchase_date || "", lastInspectionAt:"", notes:e.notes || "" }));
