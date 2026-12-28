@@ -14,6 +14,7 @@
   const userSkills = (rows, id) => rows.filter(x => x.profile_id === id && x.approval_status === "approved").map(x => x.competency_code);
   const settingsDefaults = {
     displayName: "Technical, Media & Electrical Services Department",
+    timezone: "Africa/Lagos", announcementsEnabled: true, attendanceEnabled: true, trainingEnabled: true,
     shortName: "TME Services",
     oversight: "Church leadership",
     serviceTypes: ["Sunday Service", "Midweek Service", "Special Programme", "Department Meeting"],
@@ -116,7 +117,15 @@
     });
     const settingRows = arr(s,"department_settings");
     const settings = Object.assign({}, settingsDefaults);
-    settingRows.forEach(r => { if (Object.prototype.hasOwnProperty.call(settingsDefaults,r.setting_key)) settings[r.setting_key] = r.setting_value; });
+    const settingMap = {
+      department_name: "displayName", timezone: "timezone",
+      announcements_enabled: "announcementsEnabled", attendance_enabled: "attendanceEnabled",
+      training_enabled: "trainingEnabled"
+    };
+    settingRows.forEach(r => {
+      const key = settingMap[r.setting_key] || r.setting_key;
+      if (Object.prototype.hasOwnProperty.call(settingsDefaults, key)) settings[key] = r.setting_value;
+    });
     return { version:1, settings, users, functionalAreas, services, checklistTemplates, checklistItems, dutyAssignments,
       equipment, equipmentMovements, faultReports, attendance, attendanceSessions, reports, reportNotes:{}, announcements, trainingSessions,
       technicalRequirements:[], activityLog:[] };
