@@ -19,7 +19,7 @@
       const dueAt = template ? service.date + "T" + time : service.date + String(item.dueAt || "").slice(10);
       const assigneeId = staff.problem(item.assigneeId, { areaId: item.functionalAreaId }) ? "" : item.assigneeId || "";
       const remote = await Hub.repository.insert("service_checklist_items", {
-        service_id: service.id, template_item_id: item.templateItemId || item.id || null,
+        service_id: service.id, template_item_id: template ? item.id : item.templateItemId || null,
         title: item.title, description: item.description || null, phase: item.phase,
         functional_area_id: item.functionalAreaId || null, assigned_to: assigneeId || null,
         status: "not_started", priority: String(item.priority || "Normal").toLowerCase(),
