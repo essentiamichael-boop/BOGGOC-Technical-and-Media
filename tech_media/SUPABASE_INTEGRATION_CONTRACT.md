@@ -26,7 +26,7 @@ All IDs from Supabase are UUIDs. Keep UUIDs as IDs in the frontend; do not gener
 | services | services | service_date → date; service_type → type; start_time/end_time retained; status values require UI mapping |
 | checklistTemplates | checklist_templates + checklist_template_items | template items grouped by phase; is_active → active; is_required → required |
 | checklistItems | service_checklist_items | assigned_to → assigneeId; due_at → dueAt; status enum mapped from snake_case |
-| dutyAssignments | duty_assignments | assigned_to → assigneeId; backup_worker_id → backupAssigneeId; due_at → dueAt |
+| dutyAssignments | duty_assignments | assigned_to → assigneeId; backup_worker_id → backupAssigneeId; collaborator_ids → collaboratorIds; needs_backup/electrical/progress_note retained; due_at → dueAt |
 | equipment | equipment | functional_area_id → functionalAreaId; asset_code retained |
 | equipmentMovements | equipment_movements | assigned_to → assignedTo; source_area_id/destination_area_id map to source/destination |
 | faultReports | maintenance_requests | fault_title → title; fault_description → description; requires_electrical_authorisation → electrical |
@@ -41,7 +41,7 @@ All IDs from Supabase are UUIDs. Keep UUIDs as IDs in the frontend; do not gener
 - `activityLog`: do not write a client-controlled audit trail and do not pretend it is authoritative. Use database-generated audit logging only if/when designed.
 - `reportNotes`: map to existing `department_reports` fields where appropriate; do not invent a second private store.
 - `technical requirements`: no matching table currently exists. Keep hidden/disabled in production until a separate schema and permission design is approved.
-- Template phase offsets: current template item table has no offset field. Do not silently discard the feature; either calculate due_at when creating service checklist items or add a carefully reviewed optional column in a later migration.
+- Template phase offsets: stored in the additive `checklist_template_items.offset_minutes` column and applied when service checklist items are created.
 
 ## 3. Permission model
 
@@ -90,3 +90,17 @@ The safe `profiles_directory` view exposes only `id, full_name, role, is_active`
 ## 7. Free-plan constraints
 
 Use only the existing Supabase project and free-tier-compatible Auth, Database, and browser client features. Do not create Supabase development branches, paid add-ons, paid email providers, or storage buckets unless a genuinely required free-tier path has been verified. Do not place service-role credentials in GitHub or browser code.
+
+
+## 8. Current staged implementation status
+
+The branch `supabase-backend-integration` currently includes:
+- Supabase Auth sign-in and active-profile verification; browser role switching is removed.
+- Authenticated, paginated reads and a normalised in-memory view model; no local demo-data fallback.
+- Live database operations for services, service checklist items, checklist templates and duty assignments.
+- Atomic RPCs for service creation with checklist rows, service date rescheduling and checklist template creation.
+- Worker task updates routed through active-account and assignment-checked RPCs.
+- The UI currently exposes only Dashboard, Service Operations, Checklists and Duty Roster. Other sections are intentionally unavailable until their screen writes are migrated.
+- The database has no critical security findings and no performance warnings at the last check. This does not replace real-account end-to-end testing.
+
+This branch is not deployed or merged. Do not enable production use until the remaining modules and role-based end-to-end tests are complete.
