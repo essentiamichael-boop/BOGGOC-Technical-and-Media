@@ -2,6 +2,21 @@
 (function () {
   const { h, button, empty, closeModal } = Hub.ui;
   const root = document.getElementById("app");
+  const THEME_KEY = "boggoc-hub-theme";
+  function applyTheme(theme) {
+    const next = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+    const colour = document.querySelector('meta[name="theme-color"]');
+    if (colour) colour.setAttribute("content", next === "dark" ? "#101a16" : "#15372a");
+    return next;
+  }
+  Hub.theme = {
+    get current() { return document.documentElement.dataset.theme || "light"; },
+    toggle() { return applyTheme(this.current === "dark" ? "light" : "dark"); },
+    set: applyTheme
+  };
+  applyTheme(Hub.theme.current);
   let lastHash = null;
   let loading = false;
   let ready = false;
