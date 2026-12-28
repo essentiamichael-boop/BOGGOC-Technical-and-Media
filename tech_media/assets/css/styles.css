@@ -361,3 +361,13 @@ dialog::backdrop { background: rgb(15 30 23 / .55); }
     transition: background-color .22s ease, color .22s ease, border-color .22s ease;
   }
 }
+
+
+/* Personal profile and avatar */
+.account-menu-identity { display:flex; align-items:center; gap:.75rem; margin-bottom:.75rem; }
+.account-avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid var(--line); flex:none; }
+.account-avatar-fallback { display:inline-flex; align-items:center; justify-content:center; background:var(--green-100); color:var(--green-900); font-weight:700; }
+.profile-photo { width:112px; height:112px; border-radius:50%; object-fit:cover; border:3px solid var(--line); background:var(--grey-100); }
+.profile-photo-fallback { display:flex; align-items:center; justify-content:center; font-size:2rem; font-weight:700; color:var(--green-900); }
+.profile-layout { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+.profile-upload { max-width:100%; }
