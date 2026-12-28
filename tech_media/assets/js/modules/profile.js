@@ -23,7 +23,7 @@
     let selectedFile = null;
     let removeAvatar = false;
     let working = false;
-    const photo = user.avatarUrl
+    let photoElement = user.avatarUrl
       ? h("img", { class: "profile-photo", src: user.avatarUrl, alt: "Your profile picture" })
       : h("div", { class: "profile-photo profile-photo-fallback", "aria-label": "No profile picture" }, (user.displayName || "U").slice(0,1).toUpperCase());
     const file = h("input", { class: "profile-upload", type: "file", accept: "image/jpeg,image/png,image/webp", "aria-label": "Choose profile picture" });
@@ -82,19 +82,18 @@
       }
       selectedFile = chosen; removeAvatar = false;
       const preview = URL.createObjectURL(chosen);
-      photo.replaceWith(h("img", { class: "profile-photo", src: preview, alt: "Selected profile picture preview" }));
+      photoElement.replaceWith(h("img", { class: "profile-photo", src: preview, alt: "Selected profile picture preview" }));\n      photoElement = document.querySelector(".profile-photo");
       status.textContent = chosen.name + " is ready to upload when you save.";
     });
     const remove = button("Remove picture", () => {
       selectedFile = null; file.value = ""; removeAvatar = true;
-      const currentPhoto = document.querySelector(".profile-photo");
-      if (currentPhoto) currentPhoto.replaceWith(h("div", { class: "profile-photo profile-photo-fallback" }, (user.displayName || "U").slice(0,1).toUpperCase()));
+      photoElement.replaceWith(h("div", { class: "profile-photo profile-photo-fallback" }, (user.displayName || "U").slice(0,1).toUpperCase()));\n      photoElement = document.querySelector(".profile-photo");
       status.textContent = "Your picture will be removed when you save.";
     }, { kind: "small" });
     return [
       pageHead("My Profile", "Manage your personal details and profile picture."),
       panel("Profile picture", [
-        h("div", { class: "profile-layout" }, photo,
+        h("div", { class: "profile-layout" }, photoElement,
           h("div", null, file, h("div", { class: "actions" }, remove))),
         status
       ]),
